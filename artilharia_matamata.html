@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AllFutebol • Overlay Artilharia &amp; Mata-Mata</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+
+        :root {
+            --primary: #1e1b4b;
+            --secondary: #0f172a;
+            --accent: #f59e0b;
+            --success: #10b981;
+            --danger: #ef4444;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            background: transparent;
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 48px;
+        }
+
+        .overlay-shell {
+            width: 100%;
+            max-width: 1680px;
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 27, 75, 0.92));
+            border: 2px solid rgba(255, 255, 255, 0.14);
+            border-left: 8px solid var(--accent);
+            border-radius: 18px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(10px);
+            overflow: hidden;
+        }
+
+        .overlay-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            padding: 22px 32px;
+            background: rgba(0, 0, 0, 0.28);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .brand-tag {
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 4px;
+        }
+
+        .tournament-title {
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mode-btn {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .mode-btn.active {
+            background: var(--accent);
+            color: #0f172a;
+            border-color: var(--accent);
+        }
+
+        .overlay-body {
+            padding: 28px 32px 34px;
+        }
+
+        .view-section {
+            display: none;
+        }
+
+        .view-section.active {
+            display: block;
+        }
+
+        /* ARQUIVO / ARTILHARIA */
+        .scorers-layout {
+            display: grid;
+            grid-template-columns: 1.65fr 1fr;
+            gap: 24px;
+        }
+
+        .panel-card {
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 20px 24px;
+        }
+
+        .panel-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 18px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent);
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .scorer-row {
+            display: grid;
+            grid-template-columns: 52px 46px 1fr auto auto auto;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            margin-bottom: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .scorer-row:first-child {
+            background: rgba(245, 158, 11, 0.14);
+            border-color: rgba(245, 158, 11, 0.45);
+        }
+
+        .rank-badge {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 16px;
+        }
+
+        .scorer-row:first-child .rank-badge {
+            background: var(--accent);
+            color: #0f172a;
+        }
+
+        .crest {
+            width: 38px;
+            height: 38px;
+            object-fit: contain;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 3px;
+        }
+
+        .crest-placeholder {
+            width: 38px;
+            height: 38px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--muted);
+        }
+
+        .player-meta {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .player-name {
+            font-size: 18px;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .player-team {
+            font-size: 13px;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .metric-pill {
+            padding: 6px 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.07);
+            font-size: 14px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .metric-pill.goals {
+            background: rgba(16, 185, 129, 0.18);
+            color: #34d399;
+            font-size: 17px;
+            font-weight: 900;
+        }
+
+        .card-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            margin-bottom: 8px;
+        }
+
+        .card-badges {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            font-weight: 800;
+            font-size: 13px;
+        }
+
+        .badge-yc {
+            background: rgba(245, 158, 11, 0.22);
+            color: #fbbf24;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        .badge-rc {
+            background: rgba(239, 68, 68, 0.25);
+            color: #f87171;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        /* MATA-MATA */
+        .bracket-stages {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 20px;
+            align-items: start;
+        }
+
+        .stage-column {
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 18px;
+        }
+
+        .stage-title {
+            font-size: 16px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--accent);
+            margin-bottom: 14px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .matchup-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }
+
+        .matchup-card:last-child {
+            margin-bottom: 0;
+        }
+
+        .matchup-sub {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 8px;
+            letter-spacing: 0.05em;
+        }
+
+        .matchup-team {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .matchup-team + .matchup-team {
+            margin-top: 4px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .matchup-team.winner {
+            background: rgba(16, 185, 129, 0.14);
+            color: #6ee7b7;
+        }
+
+        .matchup-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .matchup-score {
+            font-size: 18px;
+            font-weight: 900;
+            min-width: 24px;
+            text-align: right;
+            color: var(--accent);
+        }
+
+        .empty-state {
+            padding: 40px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 18px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="overlay-shell" id="overlay-shell">
+        <div class="overlay-header">
+            <div>
+                <div class="brand-tag" id="brand-subtitle">ALLFUTEBOL • CENTRAL DE COMPETIÇÃO</div>
+                <div class="tournament-title" id="tournament-title">Carregando campeonato...</div>
+            </div>
+            <div class="header-controls">
+                <button type="button" class="mode-btn active" id="btn-mode-scorers">⚽ Artilharia &amp; Cartões</button>
+                <button type="button" class="mode-btn" id="btn-mode-bracket">🏆 Chaveamento / Mata-Mata</button>
+            </div>
+        </div>
+
+        <div class="overlay-body">
+            <section id="view-scorers" class="view-section active">
+                <div class="scorers-layout">
+                    <div class="panel-card">
+                        <div class="panel-title">
+                            <span>⚽ Artilharia do Campeonato</span>
+                            <span style="font-size: 13px; color: var(--muted);">Gols / Assistências</span>
+                        </div>
+                        <div id="scorers-list"></div>
+                    </div>
+
+                    <div class="panel-card">
+                        <div class="panel-title">
+                            <span>🟨🟥 Disciplina &amp; Cartões</span>
+                            <span style="font-size: 13px; color: var(--muted);">CA / CV</span>
+                        </div>
+                        <div id="cards-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-bracket" class="view-section">
+                <div id="bracket-stages" class="bracket-stages"></div>
+            </section>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+        import { consolidateTournamentScorersAndCards } from "./eventsEngine.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCTdtN8si_PiDnUtM2kDPuVaBkSF4iZa9Y",
+            authDomain: "allfutebol-2b569.firebaseapp.com",
+            databaseURL: "https://allfutebol-2b569-default-rtdb.firebaseio.com",
+            projectId: "allfutebol-2b569",
+            storageBucket: "allfutebol-2b569.firebasestorage.app",
+            messagingSenderId: "135898545609",
+            appId: "1:135898545609:web:d2db2d29a9e2c7c228fc18"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        const params = new URLSearchParams(window.location.search);
+        const forcedTournamentId = params.get("tournamentId") || "";
+        const initialView = params.get("view") === "bracket" ? "bracket" : "scorers";
+
+        let activeTournamentId = forcedTournamentId;
+        let tournamentsData = {};
+        let teamsData = {};
+        let playersData = {};
+        let matchesData = {};
+        let currentView = initialView;
+
+        function setViewMode(mode) {
+            currentView = mode === "bracket" ? "bracket" : "scorers";
+            document.getElementById("btn-mode-scorers").classList.toggle("active", currentView === "scorers");
+            document.getElementById("btn-mode-bracket").classList.toggle("active", currentView === "bracket");
+            document.getElementById("view-scorers").classList.toggle("active", currentView === "scorers");
+            document.getElementById("view-bracket").classList.toggle("active", currentView === "bracket");
+        }
+
+        document.getElementById("btn-mode-scorers").addEventListener("click", () => setViewMode("scorers"));
+        document.getElementById("btn-mode-bracket").addEventListener("click", () => setViewMode("bracket"));
+        setViewMode(currentView);
+
+        function resolveTournamentId() {
+            if (forcedTournamentId && tournamentsData[forcedTournamentId]) return forcedTournamentId;
+            if (activeTournamentId && tournamentsData[activeTournamentId]) return activeTournamentId;
+            const ids = Object.keys(tournamentsData);
+            return ids[0] || "";
+        }
+
+        function crestHtml(url, fallbackText = "FC") {
+            if (url) {
+                return `<img src="${url}" class="crest" alt="" onerror="this.style.display='none'">`;
+            }
+            return `<div class="crest-placeholder">${(fallbackText || "FC").slice(0, 3).toUpperCase()}</div>`;
+        }
+
+        function renderScorersAndCards(tId, tournamentObj) {
+            const scorersEl = document.getElementById("scorers-list");
+            const cardsEl = document.getElementById("cards-list");
+
+            const consolidated = consolidateTournamentScorersAndCards(
+                tId,
+                playersData,
+                teamsData,
+                matchesData
+            );
+
+            const scorers = (tournamentObj?.consolidatedStats?.scorers?.length
+                ? tournamentObj.consolidatedStats.scorers
+                : consolidated.scorers).slice(0, 8);
+
+            const cards = (tournamentObj?.consolidatedStats?.cards?.length
+                ? tournamentObj.consolidatedStats.cards
+                : consolidated.cards).slice(0, 8);
+
+            if (!scorers.length) {
+                scorersEl.innerHTML = `<div class="empty-state">Nenhum gol ou assistência registrado ainda.</div>`;
+            } else {
+                scorersEl.innerHTML = scorers.map((p, idx) => `
+                    <div class="scorer-row">
+                        <div class="rank-badge">${idx + 1}º</div>
+                        ${crestHtml(p.teamLogo, p.teamName)}
+                        <div class="player-meta">
+                            <div class="player-name">${p.number ? `#${p.number} ` : ""}${p.name}</div>
+                            <div class="player-team">${p.teamName}</div>
+                        </div>
+                        <div class="metric-pill">👟 ${p.assists || 0}</div>
+                        <div class="metric-pill goals">⚽ ${p.goals || 0}</div>
+                    </div>
+                `).join("");
+            }
+
+            if (!cards.length) {
+                cardsEl.innerHTML = `<div class="empty-state">Nenhum cartão registrado neste campeonato.</div>`;
+            } else {
+                cardsEl.innerHTML = cards.map(p => `
+                    <div class="card-row">
+                        <div class="player-meta">
+                            <div class="player-name" style="font-size:15px;">${p.name}</div>
+                            <div class="player-team">${p.teamName}</div>
+                        </div>
+                        <div class="card-badges">
+                            <span class="badge-yc">🟨 ${p.yellowCards || 0}</span>
+                            <span class="badge-rc">🟥 ${p.redCards || 0}</span>
+                        </div>
+                    </div>
+                `).join("");
+            }
+        }
+
+        function renderBracket(tournamentObj) {
+            const container = document.getElementById("bracket-stages");
+            const rawFixtures = tournamentObj?.fixtures;
+            const fixtures = Array.isArray(rawFixtures)
+                ? rawFixtures
+                : Object.values(rawFixtures || {});
+
+            if (!fixtures.length) {
+                container.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">Nenhum confronto ou chaveamento gerado para este campeonato ainda.</div>`;
+                return;
+            }
+
+            const groupedByStage = new Map();
+            fixtures.forEach((fx, index) => {
+                const stageName = fx.round || fx.stage || `Fase ${index + 1}`;
+                if (!groupedByStage.has(stageName)) groupedByStage.set(stageName, []);
+                groupedByStage.get(stageName).push(fx);
+            });
+
+            container.innerHTML = Array.from(groupedByStage.entries()).map(([stageName, list]) => {
+                const cardsHtml = list.map(fx => {
+                    const homeTeam = teamsData[fx.homeTeamId] || {};
+                    const awayTeam = teamsData[fx.awayTeamId] || {};
+                    const homeScore = fx.result?.homeGoals ?? fx.homeGoals ?? "";
+                    const awayScore = fx.result?.awayGoals ?? fx.awayGoals ?? "";
+                    const hasResult = homeScore !== "" && awayScore !== "";
+                    const homeWin = hasResult && Number(homeScore) > Number(awayScore);
+                    const awayWin = hasResult && Number(awayScore) > Number(homeScore);
+
+                    return `
+                        <div class="matchup-card">
+                            ${fx.legLabel ? `<div class="matchup-sub">${fx.legLabel}</div>` : ""}
+                            <div class="matchup-team ${homeWin ? "winner" : ""}">
+                                <div class="matchup-left">
+                                    ${crestHtml(homeTeam.logoUrl, fx.homeName)}
+                                    <span>${fx.homeName || "A definir"}</span>
+                                </div>
+                                <span class="matchup-score">${hasResult ? homeScore : "-"}</span>
+                            </div>
+                            <div class="matchup-team ${awayWin ? "winner" : ""}">
+                                <div class="matchup-left">
+                                    ${crestHtml(awayTeam.logoUrl, fx.awayName)}
+                                    <span>${fx.awayName || "A definir"}</span>
+                                </div>
+                                <span class="matchup-score">${hasResult ? awayScore : "-"}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+
+                return `
+                    <div class="stage-column">
+                        <div class="stage-title">${stageName}</div>
+                        ${cardsHtml}
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function renderAll() {
+            const tId = resolveTournamentId();
+            const tObj = tId ? tournamentsData[tId] : null;
+
+            document.getElementById("tournament-title").textContent = tObj
+                ? `${tObj.name} (${tObj.season || "2026"})`
+                : "Nenhum campeonato selecionado";
+
+            renderScorersAndCards(tId, tObj);
+            renderBracket(tObj);
+        }
+
+        onValue(ref(db, "activeDrawTournamentId"), (snap) => {
+            if (!forcedTournamentId && snap.val()) {
+                activeTournamentId = snap.val();
+                renderAll();
+            }
+        });
+
+        onValue(ref(db, "activeStandingsTournamentId"), (snap) => {
+            if (!forcedTournamentId && !activeTournamentId && snap.val()) {
+                activeTournamentId = snap.val();
+                renderAll();
+            }
+        });
+
+        onValue(ref(db, "activeMatchId"), (snap) => {
+            const activeMId = snap.val();
+            if (activeMId && matchesData[activeMId]?.config?.design) {
+                const d = matchesData[activeMId].config.design;
+                const root = document.documentElement.style;
+                if (d.primary) root.setProperty("--primary", d.primary);
+                if (d.secondary) root.setProperty("--secondary", d.secondary);
+                if (d.accent) root.setProperty("--accent", d.accent);
+            }
+        });
+
+        onValue(ref(db, "tournaments"), (snap) => {
+            tournamentsData = snap.val() || {};
+            renderAll();
+        });
+
+        onValue(ref(db, "teams"), (snap) => {
+            teamsData = snap.val() || {};
+            renderAll();
+        });
+
+        onValue(ref(db, "players"), (snap) => {
+            playersData = snap.val() || {};
+            renderAll();
+        });
+
+        onValue(ref(db, "matches"), (snap) => {
+            matchesData = snap.val() || {};
+            renderAll();
+        });
+    </script>
+</body>
+</html>
