@@ -48,6 +48,10 @@
             overflow: hidden;
         }
 
+        .overlay-shell.hidden {
+            display: none;
+        }
+
         .overlay-header {
             display: flex;
             justify-content: space-between;
@@ -109,7 +113,6 @@
             display: block;
         }
 
-        /* ARQUIVO / ARTILHARIA */
         .scorers-layout {
             display: grid;
             grid-template-columns: 1.65fr 1fr;
@@ -139,7 +142,7 @@
 
         .scorer-row {
             display: grid;
-            grid-template-columns: 52px 46px 1fr auto auto auto;
+            grid-template-columns: 52px 46px 1fr auto auto;
             align-items: center;
             gap: 14px;
             padding: 12px 14px;
@@ -262,7 +265,6 @@
             border-radius: 6px;
         }
 
-        /* MATA-MATA */
         .bracket-stages {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
@@ -414,26 +416,45 @@
 
         const params = new URLSearchParams(window.location.search);
         const forcedTournamentId = params.get("tournamentId") || "";
-        const initialView = params.get("view") === "bracket" ? "bracket" : "scorers";
+        const forcedView = params.get("view") || "";
+        const forceShow = params.get("forceShow") === "1";
 
         let activeTournamentId = forcedTournamentId;
         let tournamentsData = {};
         let teamsData = {};
         let playersData = {};
         let matchesData = {};
-        let currentView = initialView;
+        let remoteView = forcedView === "bracket" ? "bracket" : "scorers";
+        let hasRemoteVisibilityFlag = false;
+        let remoteVisible = true;
 
-        function setViewMode(mode) {
-            currentView = mode === "bracket" ? "bracket" : "scorers";
-            document.getElementById("btn-mode-scorers").classList.toggle("active", currentView === "scorers");
-            document.getElementById("btn-mode-bracket").classList.toggle("active", currentView === "bracket");
-            document.getElementById("view-scorers").classList.toggle("active", currentView === "scorers");
-            document.getElementById("view-bracket").classList.toggle("active", currentView === "bracket");
+        function applyViewMode(mode) {
+            const target = mode === "bracket" ? "bracket" : "scorers";
+            document.getElementById("btn-mode-scorers").classList.toggle("active", target === "scorers");
+            document.getElementById("btn-mode-bracket").classList.toggle("active", target === "bracket");
+            document.getElementById("view-scorers").classList.toggle("active", target === "scorers");
+            document.getElementById("view-bracket").classList.toggle("active", target === "bracket");
         }
 
-        document.getElementById("btn-mode-scorers").addEventListener("click", () => setViewMode("scorers"));
-        document.getElementById("btn-mode-bracket").addEventListener("click", () => setViewMode("bracket"));
-        setViewMode(currentView);
+        function applyVisibility(tObj) {
+            const shell = document.getElementById("overlay-shell");
+            if (forceShow) {
+                shell.classList.remove("hidden");
+                return;
+            }
+            if (tObj && typeof tObj.showTournamentOverlay === "boolean") {
+                shell.classList.toggle("hidden", !tObj.showTournamentOverlay);
+                return;
+            }
+            if (hasRemoteVisibilityFlag) {
+                shell.classList.toggle("hidden", !remoteVisible);
+            } else {
+                shell.classList.remove("hidden");
+            }
+        }
+
+        document.getElementById("btn-mode-scorers").addEventListener("click", () => applyViewMode("scorers"));
+        document.getElementById("btn-mode-bracket").addEventListener("click", () => applyViewMode("bracket"));
 
         function resolveTournamentId() {
             if (forcedTournamentId && tournamentsData[forcedTournamentId]) return forcedTournamentId;
@@ -570,12 +591,41 @@
                 ? `${tObj.name} (${tObj.season || "2026"})`
                 : "Nenhum campeonato selecionado";
 
+            applyVisibility(tObj);
+
+            const effectiveView = forcedView
+                ? forcedView
+                : (tObj?.tournamentOverlayView || remoteView);
+            applyViewMode(effectiveView);
+
             renderScorersAndCards(tId, tObj);
             renderBracket(tObj);
         }
 
-        onValue(ref(db, "activeDrawTournamentId"), (snap) => {
+        onValue(ref(db, "activeTournamentOverlayId"), (snap) => {
             if (!forcedTournamentId && snap.val()) {
+                activeTournamentId = snap.val();
+                renderAll();
+            }
+        });
+
+        onValue(ref(db, "tournamentOverlayView"), (snap) => {
+            if (snap.val()) {
+                remoteView = snap.val();
+                renderAll();
+            }
+        });
+
+        onValue(ref(db, "showTournamentOverlay"), (snap) => {
+            if (snap.exists()) {
+                hasRemoteVisibilityFlag = true;
+                remoteVisible = Boolean(snap.val());
+                renderAll();
+            }
+        });
+
+        onValue(ref(db, "activeDrawTournamentId"), (snap) => {
+            if (!forcedTournamentId && !activeTournamentId && snap.val()) {
                 activeTournamentId = snap.val();
                 renderAll();
             }
