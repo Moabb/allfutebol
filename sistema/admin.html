@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AllFutebol • Organizador de Campeonatos</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --input: #334155;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            padding: 20px;
+        }
+
+        #login-box {
+            max-width: 400px;
+            margin: 80px auto;
+            background: var(--card);
+            border: 1px solid #475569;
+            border-radius: 10px;
+            padding: 28px;
+            text-align: center;
+        }
+
+        #app-shell { display: none; max-width: 1420px; margin: 0 auto; }
+
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            background: #111827;
+            border: 1px solid #475569;
+            border-radius: 10px;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+        }
+
+        .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+        .tab-btn {
+            background: var(--card);
+            border: 1px solid #475569;
+            color: var(--text);
+            padding: 9px 14px;
+            border-radius: 6px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .tab-btn.active { background: var(--primary); border-color: #93c5fd; }
+
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        .card {
+            background: var(--card);
+            border: 1px solid #475569;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card h3 { margin-bottom: 14px; color: var(--warning); font-size: 17px; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 14px;
+        }
+
+        .field { display: flex; flex-direction: column; margin-bottom: 12px; }
+        label { font-size: 12px; color: var(--muted); font-weight: 700; margin-bottom: 5px; }
+
+        input, select {
+            background: var(--input);
+            border: 1px solid #475569;
+            color: var(--text);
+            padding: 9px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        button, a.btn {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 9px 14px;
+            border-radius: 6px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+        }
+
+        .btn-success { background: var(--success); color: #052e16; }
+        .btn-warning { background: var(--warning); color: #0f172a; }
+        .btn-danger { background: var(--danger); }
+        .btn-muted { background: #475569; }
+        .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+        .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+        th, td { border-bottom: 1px solid #334155; padding: 10px 8px; text-align: left; }
+        th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+
+        .crest {
+            width: 28px; height: 28px; object-fit: contain;
+            border-radius: 4px; background: rgba(255,255,255,0.06); padding: 2px;
+        }
+
+        .groups-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .group-box {
+            background: #111827;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .score-in { width: 54px; text-align: center; padding: 5px; font-weight: 800; }
+    </style>
+</head>
+<body>
+    <div id="login-box">
+        <h2 style="color: var(--primary); margin-bottom: 14px;">🏆 Organizador • AllFutebol</h2>
+        <div class="field" style="text-align: left;">
+            <label>E-mail do Organizador</label>
+            <input type="email" id="org-email" placeholder="organizador@dominio.com">
+        </div>
+        <div class="field" style="text-align: left;">
+            <label>Senha</label>
+            <input type="password" id="org-pass" placeholder="Sua senha">
+        </div>
+        <button id="btn-org-login" class="btn-success" style="width: 100%; justify-content: center;">Entrar</button>
+        <p id="org-login-err" style="color: var(--danger); font-size: 13px; margin-top: 10px; display: none;"></p>
+    </div>
+
+    <div id="app-shell">
+        <div class="topbar">
+            <div>
+                <h2 style="color: var(--success);">🏆 PAINEL DO ORGANIZADOR • ALLFUTEBOL</h2>
+                <span style="font-size: 12px; color: var(--muted);">Criação e gestão de campeonatos, times, jogadores, sorteios e resultados</span>
+            </div>
+            <div class="tabs">
+                <button class="tab-btn active" data-panel="p-tourns">Campeonatos</button>
+                <button class="tab-btn" data-panel="p-teams">Times</button>
+                <button class="tab-btn" data-panel="p-players">Jogadores</button>
+                <button class="tab-btn" data-panel="p-draw">Sorteio &amp; Confrontos</button>
+                <a href="./index.html" class="btn btn-muted">🌐 Ver Página Pública</a>
+            </div>
+        </div>
+
+        <!-- CAMPEONATOS -->
+        <div id="p-tourns" class="panel active">
+            <div class="card">
+                <h3>Criar / Editar Campeonato</h3>
+                <input type="hidden" id="t-id">
+                <div class="grid">
+                    <div class="field">
+                        <label>Nome do Campeonato</label>
+                        <input type="text" id="t-name" placeholder="Ex: Copa Municipal 2026">
+                    </div>
+                    <div class="field">
+                        <label>Temporada / Ano</label>
+                        <input type="text" id="t-season" value="2026">
+                    </div>
+                    <div class="field">
+                        <label>Formato</label>
+                        <select id="t-format">
+                            <option value="pontos_corridos">Pontos Corridos</option>
+                            <option value="mata_mata">Mata-Mata</option>
+                            <option value="misto">Misto (Grupos + Mata-Mata)</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Modelo de Chaveamento</label>
+                        <select id="t-mode">
+                            <option value="sorteio_livre">Sorteio Livre / Aleatório</option>
+                            <option value="potes_direcionado">Direcionado por Potes</option>
+                            <option value="cruzamento_olimpico">Cruzamento Olímpico</option>
+                            <option value="espelhado">Chaveamento Espelhado</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Qtd. de Grupos</label>
+                        <select id="t-groups">
+                            <option value="2">2 Grupos</option>
+                            <option value="4" selected>4 Grupos</option>
+                            <option value="8">8 Grupos</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Confronto</label>
+                        <select id="t-leg">
+                            <option value="single">Jogo Único</option>
+                            <option value="double">Ida e Volta</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="btn-save-t" class="btn-success">💾 Salvar Campeonato</button>
+                    <button id="btn-clear-t" class="btn-muted">Limpar</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Campeonatos Cadastrados</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>Temporada</th>
+                            <th>Formato</th>
+                            <th>Tipo</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="t-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TIMES -->
+        <div id="p-teams" class="panel">
+            <div class="card">
+                <h3>Cadastrar / Editar Time</h3>
+                <input type="hidden" id="tm-id">
+                <div class="grid">
+                    <div class="field">
+                        <label>Campeonato</label>
+                        <select id="tm-tourn"></select>
+                    </div>
+                    <div class="field">
+                        <label>Nome do Time</label>
+                        <input type="text" id="tm-name" placeholder="Ex: Estrela do Norte">
+                    </div>
+                    <div class="field">
+                        <label>Sigla (até 5 letras)</label>
+                        <input type="text" id="tm-short" maxlength="5" placeholder="Ex: EST">
+                    </div>
+                    <div class="field">
+                        <label>URL do Brasão</label>
+                        <input type="url" id="tm-logo" placeholder="https://...">
+                    </div>
+                    <div class="field">
+                        <label>Pote</label>
+                        <select id="tm-pot">
+                            <option value="1">Pote 1</option>
+                            <option value="2">Pote 2</option>
+                            <option value="0">Sem Pote</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Técnico</label>
+                        <input type="text" id="tm-coach">
+                    </div>
+                    <div class="field">
+                        <label>Cor Principal</label>
+                        <input type="color" id="tm-c1" value="#3b82f6" style="height: 38px; padding: 0;">
+                    </div>
+                    <div class="field">
+                        <label>Cor Secundária</label>
+                        <input type="color" id="tm-c2" value="#ffffff" style="height: 38px; padding: 0;">
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="btn-save-tm" class="btn-success">💾 Salvar Time</button>
+                    <button id="btn-clear-tm" class="btn-muted">Limpar</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Times Cadastrados</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Escudo</th>
+                            <th>Time</th>
+                            <th>Campeonato</th>
+                            <th>Pote</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tm-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- JOGADORES -->
+        <div id="p-players" class="panel">
+            <div class="card">
+                <h3>Cadastrar / Editar Jogador</h3>
+                <input type="hidden" id="pl-id">
+                <div class="grid">
+                    <div class="field">
+                        <label>Time</label>
+                        <select id="pl-team"></select>
+                    </div>
+                    <div class="field">
+                        <label>Número</label>
+                        <input type="number" id="pl-num" min="1" max="99">
+                    </div>
+                    <div class="field">
+                        <label>Nome</label>
+                        <input type="text" id="pl-name">
+                    </div>
+                    <div class="field">
+                        <label>Posição</label>
+                        <select id="pl-pos">
+                            <option value="Atacante">Atacante</option>
+                            <option value="Meia">Meia</option>
+                            <option value="Volante">Volante</option>
+                            <option value="Lateral">Lateral</option>
+                            <option value="Zagueiro">Zagueiro</option>
+                            <option value="Goleiro">Goleiro</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="btn-save-pl" class="btn-success">💾 Salvar Jogador</button>
+                    <button id="btn-clear-pl" class="btn-muted">Limpar</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Elenco Cadastrado</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Jogador</th>
+                            <th>Time</th>
+                            <th>Posição</th>
+                            <th>Gols</th>
+                            <th>Assist.</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pl-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- SORTEIO & CONFRONTOS -->
+        <div id="p-draw" class="panel">
+            <div class="card">
+                <h3>Sorteio de Grupos, Confrontos e Avanço de Fase</h3>
+                <div class="grid">
+                    <div class="field">
+                        <label>Campeonato</label>
+                        <select id="dr-tourn"></select>
+                    </div>
+                    <div class="field">
+                        <label>Modo de Chaveamento</label>
+                        <select id="dr-mode">
+                            <option value="sorteio_livre">Sorteio Livre</option>
+                            <option value="potes_direcionado">Direcionado por Potes</option>
+                            <option value="cruzamento_olimpico">Cruzamento Olímpico</option>
+                            <option value="espelhado">Espelhado</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Qtd. de Grupos</label>
+                        <select id="dr-groups">
+                            <option value="2">2 Grupos</option>
+                            <option value="4" selected>4 Grupos</option>
+                            <option value="8">8 Grupos</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Ida e Volta?</label>
+                        <select id="dr-double">
+                            <option value="false">Não (Jogo Único)</option>
+                            <option value="true">Sim (Ida e Volta)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="btn-dr-groups" class="btn-warning">🎲 Sortear Grupos</button>
+                    <button id="btn-dr-fixtures" class="btn-success">🏆 Gerar Confrontos</button>
+                    <button id="btn-dr-next">⏭️ Gerar Próxima Fase (Mata-Mata)</button>
+                </div>
+                <div id="dr-groups-view" class="groups-grid"></div>
+            </div>
+
+            <div class="card">
+                <h3>Confrontos &amp; Resultados</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fase</th>
+                            <th>Mandante</th>
+                            <th>Placar</th>
+                            <th>Visitante</th>
+                            <th>Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dr-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getDatabase, ref, update, onValue, push, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+        import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+        import {
+            buildGroups,
+            generateRoundRobinMatches,
+            generateGroupMatches,
+            generateKnockoutBracket,
+            generateOlympicCrossover
+        } from "./tournamentEngine.js";
+        import { applyMatchResultToFixtures } from "./standingsEngine.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCTdtN8si_PiDnUtM2kDPuVaBkSF4iZa9Y",
+            authDomain: "allfutebol-2b569.firebaseapp.com",
+            databaseURL: "https://allfutebol-2b569-default-rtdb.firebaseio.com",
+            projectId: "allfutebol-2b569",
+            storageBucket: "allfutebol-2b569.firebasestorage.app",
+            messagingSenderId: "135898545609",
+            appId: "1:135898545609:web:d2db2d29a9e2c7c228fc18"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+
+        let tournamentsData = {};
+        let teamsData = {};
+        let playersData = {};
+
+        document.querySelectorAll(".tab-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+                document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+                btn.classList.add("active");
+                document.getElementById(btn.dataset.panel).classList.add("active");
+            });
+        });
+
+        document.getElementById("btn-org-login").addEventListener("click", () => {
+            const email = document.getElementById("org-email").value.trim();
+            const pass = document.getElementById("org-pass").value;
+            const err = document.getElementById("org-login-err");
+            signInWithEmailAndPassword(auth, email, pass)
+                .then(() => {
+                    document.getElementById("login-box").style.display = "none";
+                    document.getElementById("app-shell").style.display = "block";
+                    startSync();
+                })
+                .catch(() => {
+                    err.textContent = "Falha no login. Verifique e-mail e senha.";
+                    err.style.display = "block";
+                });
+        });
+
+        function startSync() {
+            onValue(ref(db, "tournaments"), (s) => {
+                tournamentsData = s.val() || {};
+                renderTourns();
+                syncSelects();
+                renderDraw();
+            });
+            onValue(ref(db, "teams"), (s) => {
+                teamsData = s.val() || {};
+                renderTeams();
+                syncSelects();
+                renderDraw();
+            });
+            onValue(ref(db, "players"), (s) => {
+                playersData = s.val() || {};
+                renderPlayers();
+            });
+        }
+
+        function syncSelects() {
+            ["tm-tourn", "dr-tourn"].forEach(id => {
+                const el = document.getElementById(id);
+                const prev = el.value;
+                el.innerHTML = id === "tm-tourn" ? `<option value="">Sem vínculo</option>` : "";
+                Object.entries(tournamentsData).forEach(([tid, t]) => {
+                    el.options.add(new Option(`${t.name} (${t.season || "2026"})`, tid));
+                });
+                if (prev && tournamentsData[prev]) el.value = prev;
+            });
+
+            const plSel = document.getElementById("pl-team");
+            const prevPl = plSel.value;
+            plSel.innerHTML = `<option value="">Selecione...</option>`;
+            Object.entries(teamsData).forEach(([tmId, tm]) => {
+                plSel.options.add(new Option(tm.name, tmId));
+            });
+            if (prevPl && teamsData[prevPl]) plSel.value = prevPl;
+        }
+
+        document.getElementById("btn-save-t").addEventListener("click", () => {
+            const name = document.getElementById("t-name").value.trim();
+            if (!name) return alert("Informe o nome do campeonato.");
+            const id = document.getElementById("t-id").value;
+            const payload = {
+                name,
+                season: document.getElementById("t-season").value.trim() || "2026",
+                format: document.getElementById("t-format").value,
+                bracketMode: document.getElementById("t-mode").value,
+                groupCount: parseInt(document.getElementById("t-groups").value, 10) || 4,
+                legMode: document.getElementById("t-leg").value
+            };
+            if (id) update(ref(db, `tournaments/${id}`), payload);
+            else push(ref(db, "tournaments"), payload);
+            document.getElementById("t-id").value = "";
+            document.getElementById("t-name").value = "";
+        });
+
+        document.getElementById("btn-clear-t").addEventListener("click", () => {
+            document.getElementById("t-id").value = "";
+            document.getElementById("t-name").value = "";
+        });
+
+        function renderTourns() {
+            const tb = document.getElementById("t-tbody");
+            tb.innerHTML = Object.entries(tournamentsData).map(([id, t]) => `
+                <tr>
+                    <td><strong>${t.name}</strong></td>
+                    <td>${t.season || "2026"}</td>
+                    <td>${t.format}</td>
+                    <td>${t.legMode === "double" ? "Ida e Volta" : "Jogo Único"}</td>
+                    <td class="actions">
+                        <a href="./index.html?tournamentId=${id}" target="_blank" class="btn btn-sm btn-muted">🌐 Público</a>
+                        <button class="btn-sm btn-warning" onclick="editT('${id}')">Editar</button>
+                        <button class="btn-sm btn-danger" onclick="delItem('tournaments','${id}')">Excluir</button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        window.editT = (id) => {
+            const t = tournamentsData[id];
+            if (!t) return;
+            document.getElementById("t-id").value = id;
+            document.getElementById("t-name").value = t.name || "";
+            document.getElementById("t-season").value = t.season || "2026";
+            document.getElementById("t-format").value = t.format || "pontos_corridos";
+            document.getElementById("t-mode").value = t.bracketMode || "sorteio_livre";
+            document.getElementById("t-groups").value = String(t.groupCount || 4);
+            document.getElementById("t-leg").value = t.legMode || "single";
+        };
+
+        document.getElementById("btn-save-tm").addEventListener("click", () => {
+            const name = document.getElementById("tm-name").value.trim();
+            if (!name) return alert("Informe o nome do time.");
+            const id = document.getElementById("tm-id").value;
+            const payload = {
+                tournamentId: document.getElementById("tm-tourn").value,
+                name,
+                shortName: (document.getElementById("tm-short").value.trim() || name.slice(0, 3)).toUpperCase(),
+                logoUrl: document.getElementById("tm-logo").value.trim(),
+                pot: parseInt(document.getElementById("tm-pot").value, 10) || 0,
+                coach: document.getElementById("tm-coach").value.trim(),
+                color1: document.getElementById("tm-c1").value,
+                color2: document.getElementById("tm-c2").value
+            };
+            if (id) update(ref(db, `teams/${id}`), payload);
+            else push(ref(db, "teams"), payload);
+            document.getElementById("tm-id").value = "";
+            document.getElementById("tm-name").value = "";
+            document.getElementById("tm-short").value = "";
+            document.getElementById("tm-logo").value = "";
+        });
+
+        document.getElementById("btn-clear-tm").addEventListener("click", () => {
+            document.getElementById("tm-id").value = "";
+            document.getElementById("tm-name").value = "";
+        });
+
+        function renderTeams() {
+            const tb = document.getElementById("tm-tbody");
+            tb.innerHTML = Object.entries(teamsData).map(([id, tm]) => `
+                <tr>
+                    <td>${tm.logoUrl ? `<img src="${tm.logoUrl}" class="crest" alt="">` : "-"}</td>
+                    <td><strong>${tm.name}</strong></td>
+                    <td>${tournamentsData[tm.tournamentId]?.name || "-"}</td>
+                    <td>${tm.pot ? `Pote ${tm.pot}` : "-"}</td>
+                    <td class="actions">
+                        <button class="btn-sm btn-warning" onclick="editTm('${id}')">Editar</button>
+                        <button class="btn-sm btn-danger" onclick="delItem('teams','${id}')">Excluir</button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        window.editTm = (id) => {
+            const tm = teamsData[id];
+            if (!tm) return;
+            document.getElementById("tm-id").value = id;
+            document.getElementById("tm-tourn").value = tm.tournamentId || "";
+            document.getElementById("tm-name").value = tm.name || "";
+            document.getElementById("tm-short").value = tm.shortName || "";
+            document.getElementById("tm-logo").value = tm.logoUrl || "";
+            document.getElementById("tm-pot").value = String(tm.pot ?? 0);
+            document.getElementById("tm-coach").value = tm.coach || "";
+            document.getElementById("tm-c1").value = tm.color1 || "#3b82f6";
+            document.getElementById("tm-c2").value = tm.color2 || "#ffffff";
+        };
+
+        document.getElementById("btn-save-pl").addEventListener("click", () => {
+            const name = document.getElementById("pl-name").value.trim();
+            const teamId = document.getElementById("pl-team").value;
+            if (!name || !teamId) return alert("Selecione o time e informe o nome do jogador.");
+            const id = document.getElementById("pl-id").value;
+            const existingStats = id && playersData[id]?.stats ? playersData[id].stats : { games: 0, goals: 0, assists: 0, yellowCards: 0, redCards: 0, fouls: 0 };
+            const payload = {
+                teamId,
+                number: parseInt(document.getElementById("pl-num").value, 10) || 0,
+                name,
+                position: document.getElementById("pl-pos").value,
+                stats: existingStats
+            };
+            if (id) update(ref(db, `players/${id}`), payload);
+            else push(ref(db, "players"), payload);
+            document.getElementById("pl-id").value = "";
+            document.getElementById("pl-name").value = "";
+            document.getElementById("pl-num").value = "";
+        });
+
+        document.getElementById("btn-clear-pl").addEventListener("click", () => {
+            document.getElementById("pl-id").value = "";
+            document.getElementById("pl-name").value = "";
+        });
+
+        function renderPlayers() {
+            const tb = document.getElementById("pl-tbody");
+            tb.innerHTML = Object.entries(playersData).map(([id, p]) => `
+                <tr>
+                    <td>${p.number || 0}</td>
+                    <td><strong>${p.name}</strong></td>
+                    <td>${teamsData[p.teamId]?.name || "-"}</td>
+                    <td>${p.position || "-"}</td>
+                    <td>${p.stats?.goals || 0}</td>
+                    <td>${p.stats?.assists || 0}</td>
+                    <td class="actions">
+                        <button class="btn-sm btn-warning" onclick="editPl('${id}')">Editar</button>
+                        <button class="btn-sm btn-danger" onclick="delItem('players','${id}')">Excluir</button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        window.editPl = (id) => {
+            const p = playersData[id];
+            if (!p) return;
+            document.getElementById("pl-id").value = id;
+            document.getElementById("pl-team").value = p.teamId || "";
+            document.getElementById("pl-num").value = p.number || "";
+            document.getElementById("pl-name").value = p.name || "";
+            document.getElementById("pl-pos").value = p.position || "Atacante";
+        };
+
+        window.delItem = (path, id) => {
+            if (confirm("Excluir registro?")) remove(ref(db, `${path}/${id}`));
+        };
+
+        document.getElementById("dr-tourn").addEventListener("change", renderDraw);
+
+        function getTTeams(tid) {
+            return Object.entries(teamsData).filter(([, tm]) => tm.tournamentId === tid).map(([id, tm]) => ({ id, ...tm }));
+        }
+
+        document.getElementById("btn-dr-groups").addEventListener("click", () => {
+            const tid = document.getElementById("dr-tourn").value;
+            const teams = getTTeams(tid);
+            if (teams.length < 2) return alert("Vincule pelo menos 2 times ao campeonato.");
+            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
+            update(ref(db, `tournaments/${tid}`), { groups: buildGroups(teams, gCount, true), lastDrawAt: Date.now() });
+        });
+
+        document.getElementById("btn-dr-fixtures").addEventListener("click", () => {
+            const tid = document.getElementById("dr-tourn").value;
+            const t = tournamentsData[tid];
+            const teams = getTTeams(tid);
+            if (!t || teams.length < 2) return alert("Selecione um campeonato com pelo menos 2 times.");
+            const mode = document.getElementById("dr-mode").value;
+            const dbl = document.getElementById("dr-double").value === "true";
+            let fixtures = [];
+            if (t.format === "pontos_corridos") fixtures = generateRoundRobinMatches(teams, dbl);
+            else if (t.format === "misto" && mode !== "cruzamento_olimpico" && t.groups) fixtures = generateGroupMatches(t.groups, dbl);
+            else if (mode === "cruzamento_olimpico" && t.groups) fixtures = generateOlympicCrossover(t.groups, dbl);
+            else fixtures = generateKnockoutBracket(teams, mode, dbl);
+            update(ref(db, `tournaments/${tid}`), { fixtures, lastBracketAt: Date.now() });
+        });
+
+        document.getElementById("btn-dr-next").addEventListener("click", () => {
+            const tid = document.getElementById("dr-tourn").value;
+            const t = tournamentsData[tid];
+            if (!t) return;
+            const fixtures = Array.isArray(t.fixtures) ? [...t.fixtures] : Object.values(t.fixtures || {});
+            if (!fixtures.length) return alert("Gere os confrontos primeiro.");
+            const currentStage = fixtures[fixtures.length - 1].round || fixtures[fixtures.length - 1].stage || "Fase Atual";
+            const stageList = fixtures.filter(f => (f.round || f.stage || "Fase Atual") === currentStage);
+            const winners = [];
+            for (const fx of stageList) {
+                const hg = Number(fx.result?.homeGoals ?? fx.homeGoals);
+                const ag = Number(fx.result?.awayGoals ?? fx.awayGoals);
+                if (Number.isNaN(hg) || Number.isNaN(ag) || hg === ag) {
+                    return alert(`Defina placar sem empate em "${fx.homeName} x ${fx.awayName}".`);
+                }
+                winners.push(hg > ag ? { id: fx.homeTeamId, name: fx.homeName } : { id: fx.awayTeamId, name: fx.awayName });
+            }
+            if (winners.length < 2) return alert("Campeão definido ou vencedores insuficientes.");
+            const stages = ["32avos de Final", "16avos de Final", "Oitavas de Final", "Quartas de Final", "Semifinal", "Final"];
+            const idx = stages.findIndex(s => currentStage.toLowerCase().includes(s.toLowerCase().split(" ")[0]));
+            const nextStage = idx >= 0 && idx + 1 < stages.length ? stages[idx + 1] : "Próxima Fase";
+            const created = [];
+            for (let i = 0; i < winners.length - 1; i += 2) {
+                created.push({
+                    id: `${nextStage.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${i + 1}_${Date.now()}`,
+                    round: nextStage,
+                    stage: nextStage,
+                    homeTeamId: winners[i].id,
+                    homeName: winners[i].name,
+                    awayTeamId: winners[i + 1].id,
+                    awayName: winners[i + 1].name,
+                    result: null
+                });
+            }
+            update(ref(db, `tournaments/${tid}`), { fixtures: [...fixtures, ...created], lastBracketAt: Date.now() });
+        });
+
+        window.saveScore = (tid, fxId) => {
+            const t = tournamentsData[tid];
+            if (!t) return;
+            const hg = Math.max(0, parseInt(document.getElementById(`sh-${fxId}`).value, 10) || 0);
+            const ag = Math.max(0, parseInt(document.getElementById(`sa-${fxId}`).value, 10) || 0);
+            const curr = Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {});
+            const next = applyMatchResultToFixtures(curr, fxId, { finished: true, stats: { home: { goals: hg }, away: { goals: ag } } });
+            update(ref(db, `tournaments/${tid}`), { fixtures: next, updatedAt: Date.now() });
+        };
+
+        function renderDraw() {
+            const tid = document.getElementById("dr-tourn").value;
+            const gWrap = document.getElementById("dr-groups-view");
+            const tb = document.getElementById("dr-tbody");
+            if (!tid || !tournamentsData[tid]) {
+                gWrap.innerHTML = "";
+                tb.innerHTML = "";
+                return;
+            }
+            const t = tournamentsData[tid];
+            const groups = t.groups || {};
+            gWrap.innerHTML = Object.keys(groups).sort().map(gk => {
+                const list = Array.isArray(groups[gk]) ? groups[gk] : Object.values(groups[gk] || {});
+                return `<div class="group-box"><strong style="color:var(--warning);">Grupo ${gk}</strong><ul style="margin-top:8px; padding-left:18px;">${list.map(x => `<li>${x.name}</li>`).join("")}</ul></div>`;
+            }).join("");
+
+            const fixtures = Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {});
+            tb.innerHTML = fixtures.map((fx, i) => {
+                const hs = fx.result?.homeGoals ?? fx.homeGoals ?? "";
+                const as = fx.result?.awayGoals ?? fx.awayGoals ?? "";
+                return `
+                    <tr>
+                        <td>${fx.round || fx.stage || `Jogo ${i + 1}`}</td>
+                        <td><strong>${fx.homeName}</strong></td>
+                        <td>
+                            <div class="actions">
+                                <input type="number" min="0" class="score-in" id="sh-${fx.id}" value="${hs}">
+                                <span>X</span>
+                                <input type="number" min="0" class="score-in" id="sa-${fx.id}" value="${as}">
+                            </div>
+                        </td>
+                        <td><strong>${fx.awayName}</strong></td>
+                        <td><button class="btn-sm btn-warning" onclick="saveScore('${tid}','${fx.id}')">Salvar</button></td>
+                    </tr>
+                `;
+            }).join("");
+        }
+    </script>
+</body>
+</html>
