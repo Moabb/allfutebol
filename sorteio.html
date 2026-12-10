@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Overlay - Sorteio de Grupos</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght=700;900&family=Space+Grotesk:wght=500;700&family=Kanit:wght=600;800&display=swap');
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: transparent !important;
+            overflow: hidden;
+            font-family: 'Space Grotesk', sans-serif;
+            color: #ffffff;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #draw-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -58%);
+            width: 1520px;
+            max-width: 96vw;
+            max-height: 92vh;
+            padding: 28px;
+            box-sizing: border-box;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 27, 75, 0.95) 100%);
+            border: 2px solid #f59e0b;
+            border-radius: 18px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+            overflow-y: auto;
+        }
+
+        #draw-wrapper.visible {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(-50%, -50%);
+        }
+
+        .draw-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.12);
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+        }
+
+        .draw-title {
+            font-family: 'Kanit', sans-serif;
+            font-size: 32px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .draw-badge {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: #f59e0b;
+            color: #0f172a;
+            text-transform: uppercase;
+        }
+
+        .groups-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .group-card {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-top: 4px solid #f59e0b;
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .group-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 18px;
+            font-weight: 900;
+            color: #f59e0b;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .team-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 8px;
+            margin-bottom: 6px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.04);
+            font-size: 17px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .team-row:last-child { margin-bottom: 0; }
+
+        .team-crest {
+            width: 28px;
+            height: 28px;
+            object-fit: contain;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="draw-wrapper">
+        <div class="draw-header">
+            <div class="draw-title" id="overlay-tournament-name">SORTEIO DE GRUPOS</div>
+            <div class="draw-badge" id="overlay-draw-mode">AO VIVO</div>
+        </div>
+        <div class="groups-grid" id="overlay-groups-grid"></div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCTdtN8si_PiDnUtM2kDPuVaBkSF4iZa9Y",
+            authDomain: "allfutebol-2b569.firebaseapp.com",
+            databaseURL: "https://allfutebol-2b569-default-rtdb.firebaseio.com",
+            projectId: "allfutebol-2b569",
+            storageBucket: "allfutebol-2b569.firebasestorage.app",
+            messagingSenderId: "135898545609",
+            appId: "1:135898545609:web:d2db2d29a9e2c7c228fc18"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        let allTournaments = {};
+        let selectedTournamentId = "";
+        let unsubscribeActive = null;
+
+        onValue(ref(db, 'activeDrawTournamentId'), (snap) => {
+            selectedTournamentId = snap.val() || "";
+            renderOverlay();
+        });
+
+        if (typeof unsubscribeActive === 'function') unsubscribeActive();
+        unsubscribeActive = onValue(ref(db, 'tournaments'), (snap) => {
+            allTournaments = snap.val() || {};
+            if (!selectedTournamentId) {
+                selectedTournamentId = Object.keys(allTournaments)[0] || "";
+            }
+            renderOverlay();
+        });
+
+        function renderOverlay() {
+            const wrapper = document.getElementById('draw-wrapper');
+            const t = allTournaments[selectedTournamentId];
+            if (!t) {
+                wrapper.classList.remove('visible');
+                return;
+            }
+
+            if (t.showOverlay) {
+                wrapper.classList.add('visible');
+            } else {
+                wrapper.classList.remove('visible');
+            }
+
+            document.getElementById('overlay-tournament-name').textContent = t.name || "SORTEIO DE GRUPOS";
+            document.getElementById('overlay-draw-mode').textContent =
+                t.drawType === "analogico" ? "SORTEIO ANALÓGICO" : "SORTEIO DO SISTEMA";
+
+            const grid = document.getElementById('overlay-groups-grid');
+            grid.innerHTML = "";
+            const groups = t.groups || {};
+            const keys = Object.keys(groups).sort();
+
+            keys.forEach(gk => {
+                const list = Array.isArray(groups[gk]) ? groups[gk] : Object.values(groups[gk] || {});
+                const card = document.createElement('div');
+                card.className = 'group-card';
+
+                const rowsHtml = list.map(tm => {
+                    const imgTag = tm.logoUrl
+                        ? `<img src="${tm.logoUrl}" class="team-crest" onerror="this.style.display='none'" alt="">`
+                        : "";
+                    return `<div class="team-row">${imgTag}<span>${tm.name}</span></div>`;
+                }).join("");
+
+                card.innerHTML = `
+                    <div class="group-name">Grupo ${gk}</div>
+                    ${rowsHtml || '<div style="opacity:0.5; font-size:14px;">Aguardando times...</div>'}
+                `;
+                grid.appendChild(card);
+            });
+        }
+    </script>
+</body>
+</html>

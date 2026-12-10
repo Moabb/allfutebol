@@ -751,7 +751,14 @@
                         <select id="draw-tournament-select"></select>
                     </div>
                     <div class="form-group">
-                        <label>Modo do Sorteio / Chaveamento</label>
+                        <label>Tipo de Sorteio</label>
+                        <select id="draw-type-select">
+                            <option value="sistema">Sorteio Automático pelo Sistema</option>
+                            <option value="analogico">Sorteio Analógico (Marcação Manual por Grupo)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Modo do Chaveamento / Mata-Mata</label>
                         <select id="draw-mode-select">
                             <option value="sorteio_livre">Sorteio Livre / Aleatório</option>
                             <option value="potes_direcionado">Direcionado por Potes (Pote 1 x Pote 2)</option>
@@ -760,10 +767,11 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Qtd. de Grupos (se Misto)</label>
+                        <label>Qtd. de Grupos (se Misto / Grupos)</label>
                         <select id="draw-group-count">
                             <option value="2">2 Grupos</option>
                             <option value="4" selected>4 Grupos</option>
+                            <option value="6">6 Grupos</option>
                             <option value="8">8 Grupos</option>
                         </select>
                     </div>
@@ -774,17 +782,32 @@
                             <option value="true">Sim (Ida e Volta)</option>
                         </select>
                     </div>
+                    <div class="form-group" style="justify-content: flex-end;">
+                        <label>Overlay de Sorteio no OBS</label>
+                        <button id="btn-toggle-draw-overlay" class="btn-muted">📺 Alternar Overlay Sorteio</button>
+                    </div>
                 </div>
-                <div class="table-actions">
-                    <button id="btn-run-groups-draw" class="btn-warning">🎲 Sortear Grupos</button>
+
+                <div class="table-actions" id="system-draw-actions">
+                    <button id="btn-run-groups-draw" class="btn-warning">🎲 Sortear Grupos (Sistema)</button>
+                    <button id="btn-clear-groups" class="btn-muted">🗑️ Limpar Grupos</button>
                     <button id="btn-run-bracket-draw" class="btn-success">🏆 Gerar Confrontos / Chaveamento</button>
                 </div>
             </div>
 
+            <!-- PAINEL DE SORTEIO ANALÓGICO (MARCAÇÃO MANUAL) -->
+            <div class="card" id="analog-draw-card" style="border-color: var(--alerta);">
+                <h3 style="color: var(--alerta);">🎱 Sorteio Analógico (Marcar Grupo de Cada Time)</h3>
+                <p style="color: var(--texto-mutado); font-size: 13px; margin-top: 0;">
+                    Tire a bolinha/papel no sorteio físico e clique no grupo em que o time caiu. A atualização vai em tempo real para o Firebase e para o overlay <code>sorteio.html</code>.
+                </p>
+                <div id="analog-teams-list"></div>
+            </div>
+
             <div class="card">
-                <h3>🗂️ Grupos Sorteados</h3>
+                <h3>🗂️ Grupos Atuais</h3>
                 <div id="draw-groups-container" class="groups-grid">
-                    <span style="color: var(--texto-mutado);">Nenhum grupo sorteado para este campeonato ainda.</span>
+                    <span style="color: var(--texto-mutado);">Nenhum grupo configurado para este campeonato ainda.</span>
                 </div>
             </div>
 
@@ -1212,6 +1235,118 @@
             return Object.entries(teamsData)
                 .filter(([, tm]) => tm.tournamentId === tid)
                 .map(([id, tm]) => ({ id, ...tm }));
+        }
+
+        const groupLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+        document.getElementById('btn-toggle-draw-overlay').addEventListener('click', () => {
+            const tid = document.getElementById('draw-tournament-select').value;
+            if (!tid || !tournamentsData[tid]) return alert("Selecione um campeonato.");
+            const current = Boolean(tournamentsData[tid].showOverlay);
+            set(ref(db, 'activeDrawTournamentId'), tid);
+            update(ref(db, `tournaments/${tid}`), {
+                showOverlay: !current,
+                drawType: document.getElementById('draw-type-select').value
+            });
+        });
+
+        document.getElementById('btn-clear-groups').addEventListener('click', () => {
+            const tid = document.getElementById('draw-tournament-select').value;
+            if (!tid) return;
+            if (confirm("Limpar todos os grupos deste campeonato?")) {
+                update(ref(db, `tournaments/${tid}`), { groups: {} });
+            }
+        });
+
+        window.assignTeamToGroupAnalog = function(tid, teamId, targetGroup) {
+            const t = tournamentsData[tid];
+            const tm = teamsData[teamId];
+            if (!t || !tm) return;
+
+            const groupCount = parseInt(document.getElementById('draw-group-count').value, 10) || (t.groupCount || 4);
+            const groups = {};
+            for (let i = 0; i < groupCount; i++) {
+                const gKey = groupLetters[i];
+                groups[gKey] = Array.isArray(t.groups?.[gKey]) ? [...t.groups[gKey]] : [];
+            }
+
+            // Remove o time de qualquer grupo anterior para evitar duplicação
+            Object.keys(groups).forEach(gKey => {
+                groups[gKey] = groups[gKey].filter(item => item.id !== teamId);
+            });
+
+            if (targetGroup && groups[targetGroup]) {
+                groups[targetGroup].push({
+                    id: teamId,
+                    name: tm.name,
+                    shortName: tm.shortName || "",
+                    logoUrl: tm.logoUrl || "",
+                    pot: tm.pot || 0,
+                    group: targetGroup
+                });
+            }
+
+            set(ref(db, 'activeDrawTournamentId'), tid);
+            update(ref(db, `tournaments/${tid}`), {
+                drawType: "analogico",
+                groups,
+                lastDrawAt: Date.now()
+            });
+        };
+
+        function renderAnalogDrawControls(tid, t) {
+            const container = document.getElementById('analog-teams-list');
+            if (!container) return;
+            const teams = getTeamsForTournament(tid);
+            if (!teams.length) {
+                container.innerHTML = '<span style="color: var(--texto-mutado);">Nenhum time vinculado a este campeonato.</span>';
+                return;
+            }
+
+            const groupCount = parseInt(document.getElementById('draw-group-count').value, 10) || (t.groupCount || 4);
+            const activeLetters = groupLetters.slice(0, groupCount);
+            const groups = t.groups || {};
+
+            // Descobre em qual grupo cada time está atualmente
+            const teamCurrentGroup = {};
+            Object.entries(groups).forEach(([gKey, list]) => {
+                (Array.isArray(list) ? list : []).forEach(item => {
+                    if (item && item.id) teamCurrentGroup[item.id] = gKey;
+                });
+            });
+
+            container.innerHTML = "";
+            teams.forEach(tm => {
+                const currentG = teamCurrentGroup[tm.id] || "";
+                const row = document.createElement('div');
+                row.style.cssText = "display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid #334155;";
+
+                const crest = tm.logoUrl ? `<img src="${tm.logoUrl}" class="crest-thumb" alt="">` : "";
+                const left = document.createElement('div');
+                left.style.cssText = "display:flex; align-items:center; gap:10px; font-weight:600;";
+                left.innerHTML = `${crest}<span>${tm.name}</span>${currentG ? `<span class="badge-pill" style="background:var(--sucesso); color:#06281e;">Grupo ${currentG}</span>` : `<span class="badge-pill">Sem grupo</span>`}`;
+
+                const right = document.createElement('div');
+                right.className = "table-actions";
+
+                activeLetters.forEach(letter => {
+                    const btn = document.createElement('button');
+                    btn.className = `btn-sm ${currentG === letter ? 'btn-success' : 'btn-muted'}`;
+                    btn.textContent = `Grupo ${letter}`;
+                    btn.onclick = () => window.assignTeamToGroupAnalog(tid, tm.id, letter);
+                    right.appendChild(btn);
+                });
+
+                const btnClear = document.createElement('button');
+                btnClear.className = "btn-sm btn-danger";
+                btnClear.textContent = "Remover";
+                btnClear.onclick = () => window.assignTeamToGroupAnalog(tid, tm.id, "");
+                right.appendChild(btnClear);
+
+                row.appendChild(left);
+                row.appendChild(right);
+                container.appendChild(row);
+            });
         }
 
         document.getElementById('btn-run-groups-draw').addEventListener('click', () => {
