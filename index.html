@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AllFutebol - Gestão, Sorteio e Transmissão (Fase 3)</title>
+    <title>AllFutebol - Gestão, Sorteio e Transmissão (Fase 4)</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
 
@@ -325,7 +325,7 @@
             vertical-align: middle;
         }
         th { color: var(--texto-mutado); font-size: 12px; text-transform: uppercase; }
-        .table-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .table-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
         .badge-pill {
             display: inline-block;
             padding: 3px 8px;
@@ -430,6 +430,12 @@
             line-height: 1;
             border-radius: 4px;
         }
+        .score-mini-input {
+            width: 52px;
+            padding: 5px 6px;
+            text-align: center;
+            font-weight: 700;
+        }
     </style>
 </head>
 <body>
@@ -454,7 +460,7 @@
         <div class="top-nav">
             <div>
                 <h2 style="padding: 0; color: var(--sucesso); font-size: 20px;">⚽ ALLFUTEBOL</h2>
-                <span style="font-size: 12px; color: var(--texto-mutado);">Projeto: allfutebol-2b569 • Fase 3 (Classificação, Encerramento &amp; Transmissão)</span>
+                <span style="font-size: 12px; color: var(--texto-mutado);">Projeto: allfutebol-2b569 • Fase 4 (Mata-Mata Progressivo &amp; Resultados)</span>
             </div>
             <div class="nav-tabs">
                 <button class="nav-tab active" data-tab="tab-live">🔴 Controle ao Vivo</button>
@@ -863,7 +869,7 @@
             </div>
         </div>
 
-        <!-- ABA 3: SORTEIO & CHAVEAMENTO (FASE 2) -->
+        <!-- ABA 3: SORTEIO & CHAVEAMENTO (FASE 4) -->
         <div id="tab-draw" class="tab-panel">
             <div class="card">
                 <h3>🎲 Motor de Sorteio, Grupos e Chaveamentos</h3>
@@ -917,6 +923,7 @@
                     <button id="btn-run-groups-draw" class="btn-warning">🎲 Sortear Grupos (Sistema)</button>
                     <button id="btn-clear-groups" class="btn-muted">🗑️ Limpar Grupos</button>
                     <button id="btn-run-bracket-draw" class="btn-success">🏆 Gerar Confrontos / Chaveamento</button>
+                    <button id="btn-advance-knockout-stage" class="btn-primary">⏭️ Gerar Próxima Fase (Mata-Mata)</button>
                 </div>
             </div>
 
@@ -936,15 +943,15 @@
             </div>
 
             <div class="card">
-                <h3>⚔️ Confrontos Gerados / Chaveamento</h3>
+                <h3>⚔️ Confrontos Gerados &amp; Placar Rápido</h3>
                 <table>
                     <thead>
                         <tr>
                             <th>Fase / Rodada</th>
                             <th>Mandante</th>
-                            <th>X</th>
+                            <th>Placar</th>
                             <th>Visitante</th>
-                            <th>Ação</th>
+                            <th>Ações</th>
                         </tr>
                     </thead>
                     <tbody id="draw-fixtures-tbody"></tbody>
@@ -1397,6 +1404,7 @@
 
             set(ref(db, 'activeTournamentOverlayId'), tid);
             set(ref(db, 'tournamentOverlayView'), nextView);
+            set(ref(db, 'showTournamentOverlay'), nextActive);
             update(ref(db, `tournaments/${tid}`), {
                 showTournamentOverlay: nextActive,
                 tournamentOverlayView: nextView
@@ -1893,6 +1901,134 @@
             });
         });
 
+        function getNextKnockoutStageName(currentStage) {
+            const order = [
+                "32avos de Final",
+                "16avos de Final",
+                "Oitavas de Final",
+                "Quartas de Final",
+                "Semifinal",
+                "Final"
+            ];
+            const idx = order.findIndex(s => currentStage.toLowerCase().includes(s.toLowerCase().split(" ")[0]));
+            if (idx >= 0 && idx + 1 < order.length) return order[idx + 1];
+            return "Próxima Fase";
+        }
+
+        function resolveFixtureWinner(fx) {
+            const hGoals = Number(fx.result?.homeGoals ?? fx.homeGoals);
+            const aGoals = Number(fx.result?.awayGoals ?? fx.awayGoals);
+            if (Number.isNaN(hGoals) || Number.isNaN(aGoals)) return null;
+            if (hGoals > aGoals) return { id: fx.homeTeamId, name: fx.homeName };
+            if (aGoals > hGoals) return { id: fx.awayTeamId, name: fx.awayName };
+            return null;
+        }
+
+        document.getElementById('btn-advance-knockout-stage')?.addEventListener('click', () => {
+            const tid = document.getElementById('draw-tournament-select').value;
+            if (!tid || !tournamentsData[tid]) return alert("Selecione um campeonato.");
+
+            const t = tournamentsData[tid];
+            const fixtures = Array.isArray(t.fixtures) ? [...t.fixtures] : Object.values(t.fixtures || {});
+            if (!fixtures.length) return alert("Gere os confrontos da fase atual primeiro.");
+
+            const lastFixture = fixtures[fixtures.length - 1];
+            const currentStage = lastFixture.round || lastFixture.stage || "Fase Atual";
+            const stageFixtures = fixtures.filter(f => (f.round || f.stage || "Fase Atual") === currentStage);
+
+            const qualifiers = [];
+            for (let i = 0; i < stageFixtures.length; i++) {
+                const fx = stageFixtures[i];
+                const winner = resolveFixtureWinner(fx);
+                if (!winner) {
+                    return alert(`Defina o placar sem empate no confronto "${fx.homeName} x ${fx.awayName}" (${currentStage}) antes de avançar.`);
+                }
+                qualifiers.push(winner);
+            }
+
+            if (qualifiers.length < 2) {
+                return alert("Já há apenas 1 vencedor nesta fase (Campeão definido ou confrontos insuficientes para nova etapa).");
+            }
+
+            const nextStageName = getNextKnockoutStageName(currentStage);
+            const doubleLeg = document.getElementById('draw-double-leg').value === "true";
+            const created = [];
+
+            for (let i = 0; i < qualifiers.length - 1; i += 2) {
+                const teamA = qualifiers[i];
+                const teamB = qualifiers[i + 1];
+                const pairNum = Math.floor(i / 2) + 1;
+
+                if (doubleLeg) {
+                    created.push({
+                        id: `${nextStageName.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${pairNum}_ida_${Date.now()}`,
+                        round: nextStageName,
+                        stage: nextStageName,
+                        legLabel: "Jogo de Ida",
+                        homeTeamId: teamA.id,
+                        homeName: teamA.name,
+                        awayTeamId: teamB.id,
+                        awayName: teamB.name,
+                        result: null
+                    });
+                    created.push({
+                        id: `${nextStageName.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${pairNum}_volta_${Date.now()}`,
+                        round: nextStageName,
+                        stage: nextStageName,
+                        legLabel: "Jogo de Volta",
+                        homeTeamId: teamB.id,
+                        homeName: teamB.name,
+                        awayTeamId: teamA.id,
+                        awayName: teamA.name,
+                        result: null
+                    });
+                } else {
+                    created.push({
+                        id: `${nextStageName.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${pairNum}_${Date.now()}`,
+                        round: nextStageName,
+                        stage: nextStageName,
+                        homeTeamId: teamA.id,
+                        homeName: teamA.name,
+                        awayTeamId: teamB.id,
+                        awayName: teamB.name,
+                        result: null
+                    });
+                }
+            }
+
+            const updatedFixtures = [...fixtures, ...created];
+            update(ref(db, `tournaments/${tid}`), {
+                fixtures: updatedFixtures,
+                lastBracketAt: Date.now()
+            });
+            alert(`Fase "${nextStageName}" gerada com ${created.length} confronto(s)!`);
+        });
+
+        window.saveQuickFixtureScore = function(tid, fixtureId) {
+            const t = tournamentsData[tid];
+            if (!t) return;
+            const hInput = document.getElementById(`fx-h-${fixtureId}`);
+            const aInput = document.getElementById(`fx-a-${fixtureId}`);
+            if (!hInput || !aInput) return;
+
+            const hGoals = Math.max(0, parseInt(hInput.value, 10) || 0);
+            const aGoals = Math.max(0, parseInt(aInput.value, 10) || 0);
+
+            const currentFixtures = Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {});
+            const nextFixtures = applyMatchResultToFixtures(currentFixtures, fixtureId, {
+                finished: true,
+                stats: {
+                    home: { goals: hGoals },
+                    away: { goals: aGoals }
+                }
+            });
+
+            update(ref(db, `tournaments/${tid}`), {
+                fixtures: nextFixtures,
+                updatedAt: Date.now()
+            });
+        };
+
         function renderDrawBoard() {
             const tid = document.getElementById('draw-tournament-select').value;
             const groupsContainer = document.getElementById('draw-groups-container');
@@ -1934,13 +2070,22 @@
             const fixtures = Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {});
             fixturesTbody.innerHTML = "";
             fixtures.forEach((fx, idx) => {
+                const hScore = fx.result?.homeGoals ?? fx.homeGoals ?? "";
+                const aScore = fx.result?.awayGoals ?? fx.awayGoals ?? "";
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td>${fx.round || fx.stage || `Jogo ${idx + 1}`}</td>
-                    <td>${fx.homeName}</td>
-                    <td>X</td>
-                    <td>${fx.awayName}</td>
-                    <td><button class="btn-sm btn-success" onclick="sendFixtureToLive('${tid}', '${fx.id}')">▶ Enviar para o Jogo ao Vivo</button></td>
+                    <td>${fx.round || fx.stage || `Jogo ${idx + 1}`}${fx.legLabel ? ` <span class="badge-pill">${fx.legLabel}</span>` : ""}</td>
+                    <td><strong>${fx.homeName}</strong></td>
+                    <td>
+                        <div class="table-actions">
+                            <input type="number" min="0" class="score-mini-input" id="fx-h-${fx.id}" value="${hScore}">
+                            <span>X</span>
+                            <input type="number" min="0" class="score-mini-input" id="fx-a-${fx.id}" value="${aScore}">
+                            <button class="btn-sm btn-warning" onclick="saveQuickFixtureScore('${tid}', '${fx.id}')">Salvar</button>
+                        </div>
+                    </td>
+                    <td><strong>${fx.awayName}</strong></td>
+                    <td><button class="btn-sm btn-success" onclick="sendFixtureToLive('${tid}', '${fx.id}')">▶ Enviar ao Vivo</button></td>
                 `;
                 fixturesTbody.appendChild(tr);
             });

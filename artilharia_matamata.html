@@ -303,12 +303,20 @@
         }
 
         .matchup-sub {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             font-size: 11px;
             font-weight: 700;
             text-transform: uppercase;
             color: var(--muted);
             margin-bottom: 8px;
             letter-spacing: 0.05em;
+        }
+
+        .winner-tag {
+            color: #34d399;
+            font-weight: 800;
         }
 
         .matchup-team {
@@ -328,8 +336,9 @@
         }
 
         .matchup-team.winner {
-            background: rgba(16, 185, 129, 0.14);
+            background: rgba(16, 185, 129, 0.16);
             color: #6ee7b7;
+            border-left: 3px solid var(--success);
         }
 
         .matchup-left {
@@ -552,10 +561,18 @@
                     const hasResult = homeScore !== "" && awayScore !== "";
                     const homeWin = hasResult && Number(homeScore) > Number(awayScore);
                     const awayWin = hasResult && Number(awayScore) > Number(homeScore);
+                    const winnerLabel = homeWin
+                        ? `Classificado: ${fx.homeName}`
+                        : (awayWin ? `Classificado: ${fx.awayName}` : "");
 
                     return `
                         <div class="matchup-card">
-                            ${fx.legLabel ? `<div class="matchup-sub">${fx.legLabel}</div>` : ""}
+                            ${(fx.legLabel || winnerLabel) ? `
+                                <div class="matchup-sub">
+                                    <span>${fx.legLabel || ""}</span>
+                                    <span class="winner-tag">${winnerLabel}</span>
+                                </div>
+                            ` : ""}
                             <div class="matchup-team ${homeWin ? "winner" : ""}">
                                 <div class="matchup-left">
                                     ${crestHtml(homeTeam.logoUrl, fx.homeName)}
