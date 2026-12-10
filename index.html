@@ -1024,6 +1024,11 @@
             calculateTournamentStandings,
             applyMatchResultToFixtures
         } from "./standingsEngine.js";
+        import {
+            createMatchEventRecord,
+            applyEventDeltaToPlayerStats,
+            consolidateTournamentScorersAndCards
+        } from "./eventsEngine.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCTdtN8si_PiDnUtM2kDPuVaBkSF4iZa9Y",
@@ -1149,7 +1154,7 @@
             );
             const teamId = playerObj?.teamId || (matchedTeamEntry ? matchedTeamEntry[0] : "");
 
-            const evt = {
+            const evt = createMatchEventRecord({
                 matchId,
                 tournamentId: localState.meta?.tournamentId || localState.tournamentId || "",
                 side,
@@ -1157,9 +1162,8 @@
                 playerId,
                 playerName: playerObj?.name || "",
                 type,
-                minute,
-                createdAt: Date.now()
-            };
+                minute
+            });
 
             const newEventKey = push(ref(db, `matches/${matchId}/events`)).key;
             update(ref(db, `matches/${matchId}/events`), { [newEventKey]: evt });
@@ -1175,13 +1179,8 @@
             }
 
             if (playerId && playerObj) {
-                const st = { ...(playerObj.stats || { games: 0, goals: 0, assists: 0, yellowCards: 0, redCards: 0, fouls: 0 }) };
-                if (type === "goal") st.goals = Math.max(0, (st.goals || 0) + 1);
-                if (type === "assist") st.assists = Math.max(0, (st.assists || 0) + 1);
-                if (type === "yellow_card") st.yellowCards = Math.max(0, (st.yellowCards || 0) + 1);
-                if (type === "red_card") st.redCards = Math.max(0, (st.redCards || 0) + 1);
-                if (type === "foul") st.fouls = Math.max(0, (st.fouls || 0) + 1);
-                update(ref(db, `players/${playerId}/stats`), st);
+                const updatedStats = applyEventDeltaToPlayerStats(playerObj.stats || {}, type, 1);
+                update(ref(db, `players/${playerId}/stats`), updatedStats);
             }
         });
 
@@ -1260,20 +1259,33 @@
             const tournId = localState.meta?.tournamentId || localState.tournamentId || "";
             const fixtureId = localState.meta?.fixtureId || "";
 
-            if (tournId && fixtureId && tournamentsData[tournId]) {
-                const currentFixtures = tournamentsData[tournId].fixtures || [];
-                const updatedFixtures = applyMatchResultToFixtures(currentFixtures, fixtureId, {
-                    ...localState,
-                    stats: {
-                        home: { goals: Number(document.getElementById('val-home-goals').textContent) || 0 },
-                        away: { goals: Number(document.getElementById('val-away-goals').textContent) || 0 }
+            if (tournId && tournamentsData[tournId]) {
+                const updatesPayload = { updatedAt: finishedAt };
+                if (fixtureId) {
+                    const currentFixtures = tournamentsData[tournId].fixtures || [];
+                    updatesPayload.fixtures = applyMatchResultToFixtures(currentFixtures, fixtureId, {
+                        ...localState,
+                        stats: {
+                            home: { goals: Number(document.getElementById('val-home-goals').textContent) || 0 },
+                            away: { goals: Number(document.getElementById('val-away-goals').textContent) || 0 }
+                        }
+                    });
+                }
+                const consolidated = consolidateTournamentScorersAndCards(tournId, playersData, teamsData, {
+                    ...matchesData,
+                    [matchId]: {
+                        ...localState,
+                        finished: true,
+                        finishedAt
                     }
                 });
-                await update(ref(db, `tournaments/${tournId}`), {
-                    fixtures: updatedFixtures,
+                updatesPayload.consolidatedStats = {
+                    scorers: consolidated.scorers,
+                    cards: consolidated.cards,
                     updatedAt: finishedAt
-                });
-                alert("Partida encerrada e resultado gravado no confronto do campeonato!");
+                };
+                await update(ref(db, `tournaments/${tournId}`), updatesPayload);
+                alert("Partida encerrada e dados consolidados no campeonato!");
             } else {
                 alert("Partida encerrada no placar ao vivo!");
             }
