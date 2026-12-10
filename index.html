@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AllFutebol - Gestão, Sorteio e Transmissão (Fase 4)</title>
+    <title>AllFutebol - Gestão, Sorteio e Transmissão (Fase 5)</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
 
@@ -460,7 +460,7 @@
         <div class="top-nav">
             <div>
                 <h2 style="padding: 0; color: var(--sucesso); font-size: 20px;">⚽ ALLFUTEBOL</h2>
-                <span style="font-size: 12px; color: var(--texto-mutado);">Projeto: allfutebol-2b569 • Fase 4 (Mata-Mata Progressivo &amp; Resultados)</span>
+                <span style="font-size: 12px; color: var(--texto-mutado);">Projeto: allfutebol-2b569 • Fase 5 (Resiliência &amp; Operação de Transmissão)</span>
             </div>
             <div class="nav-tabs">
                 <button class="nav-tab active" data-tab="tab-live">🔴 Controle ao Vivo</button>
@@ -622,7 +622,10 @@
             </div>
 
             <div class="card" style="border-color: var(--primaria);">
-                <h3 style="color: var(--primaria); font-size: 18px; padding-bottom: 5px;">🎬 CONTROLE DE TELAS (ON / OFF NO OBS)</h3>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <h3 style="color: var(--primaria); font-size: 18px; padding-bottom: 5px;">🎬 CONTROLE DE TELAS (ON / OFF NO OBS)</h3>
+                    <button id="btn-hide-all-overlays" class="btn-sm btn-muted">🙈 Ocultar Todas as Overlays</button>
+                </div>
                 <div class="overlay-control-grid">
                     <button class="btn-toggle-overlay" id="btn-show-inicio" onclick="toggleOverlay('inicio')">📺 Pré-Jogo (início.html) <span class="status-text" id="status-inicio">Oculto</span></button>
                     <button class="btn-toggle-overlay" id="btn-show-placar" onclick="toggleOverlay('placar')">⏱️ Placar do Jogo <span class="status-text" id="status-placar">Oculto</span></button>
@@ -635,7 +638,13 @@
                 </div>
             </div>
 
-            <h2 style="color: var(--sucesso); font-size: 20px; margin-bottom: 10px;">🔴 PLACAR EM TEMPO REAL</h2>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom: 10px;">
+                <h2 style="color: var(--sucesso); font-size: 20px; padding:0;">🔴 PLACAR EM TEMPO REAL</h2>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span id="live-tournament-badge" class="badge-pill" style="display:none;"></span>
+                    <span id="live-finished-badge" class="badge-pill" style="display:none; background:var(--perigo);">PARTIDA ENCERRADA</span>
+                </div>
+            </div>
             <div class="live-score-board">
                 <div class="live-team-name">
                     <img id="live-home-crest" class="crest-thumb" style="display:none;" alt="">
@@ -651,6 +660,7 @@
             </div>
 
             <div class="table-actions" style="margin-bottom: 20px; justify-content: flex-end;">
+                <button id="btn-reset-match-live" class="btn-muted">🔄 Zerar Placar, Tempo &amp; Pênaltis</button>
                 <button id="btn-finish-match" class="btn-danger">🏁 Encerrar Partida &amp; Consolidar no Campeonato</button>
             </div>
 
@@ -869,7 +879,7 @@
             </div>
         </div>
 
-        <!-- ABA 3: SORTEIO & CHAVEAMENTO (FASE 4) -->
+        <!-- ABA 3: SORTEIO & CHAVEAMENTO -->
         <div id="tab-draw" class="tab-panel">
             <div class="card">
                 <h3>🎲 Motor de Sorteio, Grupos e Chaveamentos</h3>
@@ -1137,6 +1147,7 @@
         const defaultState = {
             tournamentId: "",
             roundLabel: "",
+            finished: false,
             config: {
                 home: { name: "Casa", shortName: "CAS", logoUrl: "", color1: "#3b82f6", color2: "#ffffff", coach: "", tactic: "4-4-2", players: "" },
                 away: { name: "Visitante", shortName: "VIS", logoUrl: "", color1: "#ef4444", color2: "#ffffff", coach: "", tactic: "4-4-2", players: "" },
@@ -1199,6 +1210,31 @@
                     document.getElementById('login-password').value = '';
                 });
         }
+
+        document.getElementById('btn-hide-all-overlays')?.addEventListener('click', () => {
+            update(ref(db, `matches/${matchId}/overlays`), {
+                inicio: false,
+                placar: false,
+                lineupHome: false,
+                lineupAway: false,
+                substitution: false,
+                stats: false,
+                penalties: false,
+                endgame: false
+            });
+        });
+
+        document.getElementById('btn-reset-match-live')?.addEventListener('click', () => {
+            if (!confirm("Zerar placar, estatísticas, cronômetro, pênaltis e eventos desta partida?")) return;
+            const zeroStats = { goals: 0, shotsOn: 0, shotsOff: 0, fouls: 0, corners: 0, yellowCards: 0, redCards: 0 };
+            update(ref(db, `matches/${matchId}`), {
+                finished: false,
+                stats: { home: zeroStats, away: { ...zeroStats } },
+                timer: { seconds: 0, period: "1° TEMPO", isRunning: false, injuryTime: 0, showInjury: false },
+                penalties: { home: [0, 0, 0, 0, 0], away: [0, 0, 0, 0, 0] },
+                events: {}
+            });
+        });
 
         function findTeamIdBySide(side) {
             const teamName = (localState.config?.[side]?.name || "").trim().toLowerCase();
@@ -1448,6 +1484,7 @@
                 renderDrawBoard();
                 renderStandingsBoard();
                 updateTournamentOverlayButtonLabels();
+                updateLiveStatusBadges();
             });
 
             onValue(ref(db, 'teams'), (snap) => {
@@ -1465,6 +1502,25 @@
                 syncTeamRostersText();
                 renderQuickRosters();
             });
+        }
+
+        function updateLiveStatusBadges() {
+            const tId = localState.meta?.tournamentId || localState.tournamentId || "";
+            const tBadge = document.getElementById('live-tournament-badge');
+            const fBadge = document.getElementById('live-finished-badge');
+
+            if (tBadge) {
+                if (tId && tournamentsData[tId]) {
+                    tBadge.textContent = `🏆 ${tournamentsData[tId].name}`;
+                    tBadge.style.display = "inline-block";
+                } else {
+                    tBadge.style.display = "none";
+                }
+            }
+
+            if (fBadge) {
+                fBadge.style.display = localState.finished ? "inline-block" : "none";
+            }
         }
 
         document.getElementById('btn-finish-match').addEventListener('click', async () => {
@@ -2536,6 +2592,7 @@
             document.getElementById('lbl-sub-home').textContent = localState.config.home.name || "Casa";
             document.getElementById('lbl-sub-away').textContent = localState.config.away.name || "Visitante";
 
+            updateLiveStatusBadges();
             populateSubSelects('home');
             populateSubSelects('away');
             renderQuickRosters();
