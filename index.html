@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-PT">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -392,14 +392,14 @@
         <div class="top-nav">
             <div>
                 <h2 style="padding: 0; color: var(--sucesso); font-size: 20px;">⚽ ALLFUTEBOL</h2>
-                <span style="font-size: 12px; color: var(--texto-mutado);">Projeto: allfutebol-2b569 • Fase 2 (Brasões, Formatos, Sorteio & Chaveamento)</span>
+                <span style="font-size: 12px; color: var(--texto-mutado);">Projeto: allfutebol-2b569 • Fase 2 (Brasões, Formatos, Sorteio &amp; Chaveamento)</span>
             </div>
             <div class="nav-tabs">
                 <button class="nav-tab active" data-tab="tab-live">🔴 Controle ao Vivo</button>
                 <button class="nav-tab" data-tab="tab-tournaments">🏆 Campeonatos</button>
-                <button class="nav-tab" data-tab="tab-draw">🎲 Sorteio & Chaveamento</button>
+                <button class="nav-tab" data-tab="tab-draw">🎲 Sorteio &amp; Chaveamento</button>
                 <button class="nav-tab" data-tab="tab-teams">🛡️ Times</button>
-                <button class="nav-tab" data-tab="tab-players">👟 Jogadores & Métricas</button>
+                <button class="nav-tab" data-tab="tab-players">👟 Jogadores &amp; Métricas</button>
             </div>
         </div>
 
@@ -407,7 +407,7 @@
         <div id="tab-live" class="tab-panel active">
             <div class="collapsible-container">
                 <div class="collapsible-header" id="btn-toggle-config">
-                    <h2>⚙️ CONFIGURAÇÃO DO JOGO, ESCALAÇÕES & DESIGN</h2>
+                    <h2>⚙️ CONFIGURAÇÃO DO JOGO, ESCALAÇÕES &amp; DESIGN</h2>
                     <span id="status-icon">▲ Clique para Minimizar</span>
                 </div>
                 <div class="collapsible-content" id="config-content">
@@ -526,9 +526,9 @@
                             <div class="form-group">
                                 <label>Estilo Visual</label>
                                 <select id="overlay-style">
-                                    <option value="cyber">Cyber Neo (Futurista & Fluido)</option>
-                                    <option value="minimal">Asymmetric Edge (Sofisticado & Elegante)</option>
-                                    <option value="monolith">Solid Monolith (Imponente & Brutalista)</option>
+                                    <option value="cyber">Cyber Neo (Futurista &amp; Fluido)</option>
+                                    <option value="minimal">Asymmetric Edge (Sofisticado &amp; Elegante)</option>
+                                    <option value="monolith">Solid Monolith (Imponente &amp; Brutalista)</option>
                                 </select>
                             </div>
                             <div class="form-group">
@@ -965,7 +965,9 @@
         import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
         import {
             buildGroups,
+            assignTeamToGroup,
             generateRoundRobinMatches,
+            generateGroupMatches,
             generateKnockoutBracket,
             generateOlympicCrossover,
             buildLiveMatchPayload
@@ -1102,6 +1104,9 @@
                 });
                 if (prev && tournamentsData[prev]) sel.value = prev;
             });
+            if (document.getElementById('draw-tournament-select').value) {
+                renderDrawBoard();
+            }
         }
 
         function refreshTeamSelects() {
@@ -1227,8 +1232,19 @@
                 if (t.bracketMode) document.getElementById('draw-mode-select').value = t.bracketMode;
                 if (t.groupCount) document.getElementById('draw-group-count').value = String(t.groupCount);
                 document.getElementById('draw-double-leg').value = t.legMode === "double" ? "true" : "false";
+                if (t.drawType) document.getElementById('draw-type-select').value = t.drawType;
             }
             renderDrawBoard();
+        });
+
+        document.getElementById('draw-group-count').addEventListener('change', renderDrawBoard);
+
+        document.getElementById('draw-type-select').addEventListener('change', () => {
+            const tid = document.getElementById('draw-tournament-select').value;
+            if (!tid || !tournamentsData[tid]) return;
+            update(ref(db, `tournaments/${tid}`), {
+                drawType: document.getElementById('draw-type-select').value
+            });
         });
 
         function getTeamsForTournament(tid) {
@@ -1264,27 +1280,7 @@
             if (!t || !tm) return;
 
             const groupCount = parseInt(document.getElementById('draw-group-count').value, 10) || (t.groupCount || 4);
-            const groups = {};
-            for (let i = 0; i < groupCount; i++) {
-                const gKey = groupLetters[i];
-                groups[gKey] = Array.isArray(t.groups?.[gKey]) ? [...t.groups[gKey]] : [];
-            }
-
-            // Remove o time de qualquer grupo anterior para evitar duplicação
-            Object.keys(groups).forEach(gKey => {
-                groups[gKey] = groups[gKey].filter(item => item.id !== teamId);
-            });
-
-            if (targetGroup && groups[targetGroup]) {
-                groups[targetGroup].push({
-                    id: teamId,
-                    name: tm.name,
-                    shortName: tm.shortName || "",
-                    logoUrl: tm.logoUrl || "",
-                    pot: tm.pot || 0,
-                    group: targetGroup
-                });
-            }
+            const groups = assignTeamToGroup(t.groups || {}, { id: teamId, ...tm }, targetGroup, groupCount);
 
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
@@ -1307,10 +1303,10 @@
             const activeLetters = groupLetters.slice(0, groupCount);
             const groups = t.groups || {};
 
-            // Descobre em qual grupo cada time está atualmente
             const teamCurrentGroup = {};
             Object.entries(groups).forEach(([gKey, list]) => {
-                (Array.isArray(list) ? list : []).forEach(item => {
+                const arr = Array.isArray(list) ? list : Object.values(list || {});
+                arr.forEach(item => {
                     if (item && item.id) teamCurrentGroup[item.id] = gKey;
                 });
             });
@@ -1358,7 +1354,9 @@
             const groupCount = parseInt(document.getElementById('draw-group-count').value, 10) || 4;
             const groups = buildGroups(teams, groupCount, true);
 
+            set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
+                drawType: "sistema",
                 groups,
                 lastDrawAt: Date.now()
             });
@@ -1377,6 +1375,8 @@
             let fixtures = [];
             if (t.format === "pontos_corridos") {
                 fixtures = generateRoundRobinMatches(teams, doubleLeg);
+            } else if (t.format === "misto" && mode !== "cruzamento_olimpico" && t.groups && Object.keys(t.groups).length) {
+                fixtures = generateGroupMatches(t.groups, doubleLeg);
             } else if (mode === "cruzamento_olimpico" && t.groups) {
                 fixtures = generateOlympicCrossover(t.groups, doubleLeg);
             } else {
@@ -1394,13 +1394,20 @@
             const tid = document.getElementById('draw-tournament-select').value;
             const groupsContainer = document.getElementById('draw-groups-container');
             const fixturesTbody = document.getElementById('draw-fixtures-tbody');
+            const analogContainer = document.getElementById('analog-teams-list');
+
             if (!tid || !tournamentsData[tid]) {
                 groupsContainer.innerHTML = '<span style="color: var(--texto-mutado);">Selecione um campeonato.</span>';
                 fixturesTbody.innerHTML = "";
+                if (analogContainer) {
+                    analogContainer.innerHTML = '<span style="color: var(--texto-mutado);">Selecione um campeonato.</span>';
+                }
                 return;
             }
 
             const t = tournamentsData[tid];
+            renderAnalogDrawControls(tid, t);
+
             const groups = t.groups || {};
             const gKeys = Object.keys(groups).sort();
 
@@ -1409,13 +1416,14 @@
             } else {
                 groupsContainer.innerHTML = "";
                 gKeys.forEach(gk => {
+                    const list = Array.isArray(groups[gk]) ? groups[gk] : Object.values(groups[gk] || {});
                     const box = document.createElement('div');
                     box.className = 'group-box';
-                    const itemsHtml = (groups[gk] || []).map(tm => {
+                    const itemsHtml = list.map(tm => {
                         const crest = tm.logoUrl ? `<img src="${tm.logoUrl}" class="crest-thumb" alt="">` : '';
                         return `<div class="group-team-item">${crest}<span>${tm.name}</span></div>`;
                     }).join('');
-                    box.innerHTML = `<h4 style="color: var(--alerta);">Grupo ${gk}</h4>${itemsHtml}`;
+                    box.innerHTML = `<h4 style="color: var(--alerta);">Grupo ${gk}</h4>${itemsHtml || '<span style="color:var(--texto-mutado); font-size:12px;">Vazio</span>'}`;
                     groupsContainer.appendChild(box);
                 });
             }
