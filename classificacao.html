@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Overlay - Classificação</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Space+Grotesk:wght@500;700&family=Kanit:wght@600;800&display=swap');
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: transparent !important;
+            overflow: hidden;
+            font-family: 'Space Grotesk', sans-serif;
+            color: #ffffff;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #standings-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -58%);
+            width: 1520px;
+            max-width: 96vw;
+            max-height: 92vh;
+            padding: 26px;
+            box-sizing: border-box;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(30, 27, 75, 0.96) 100%);
+            border: 2px solid #3b82f6;
+            border-radius: 18px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.72);
+            overflow-y: auto;
+        }
+
+        #standings-wrapper.visible {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(-50%, -50%);
+        }
+
+        .standings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.14);
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+        }
+
+        .standings-title {
+            font-family: 'Kanit', sans-serif;
+            font-size: 32px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .standings-badge {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: #10b981;
+            color: #06281e;
+            text-transform: uppercase;
+        }
+
+        .groups-layout {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(560px, 1fr));
+            gap: 18px;
+        }
+
+        .group-panel {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-top: 4px solid #f59e0b;
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .group-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 18px;
+            font-weight: 900;
+            color: #f59e0b;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 15px;
+        }
+
+        th, td {
+            padding: 8px 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            text-align: center;
+        }
+
+        th:nth-child(2), td:nth-child(2) {
+            text-align: left;
+        }
+
+        th {
+            font-size: 12px;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        .team-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .team-crest {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+            border-radius: 4px;
+        }
+
+        .pts-col {
+            font-weight: 900;
+            color: #38bdf8;
+        }
+    </style>
+</head>
+<body>
+    <div id="standings-wrapper">
+        <div class="standings-header">
+            <div class="standings-title" id="overlay-standings-title">CLASSIFICAÇÃO</div>
+            <div class="standings-badge" id="overlay-standings-format">AO VIVO</div>
+        </div>
+        <div id="overlay-standings-body"></div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+        import { calculateTournamentStandings } from "./standingsEngine.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCTdtN8si_PiDnUtM2kDPuVaBkSF4iZa9Y",
+            authDomain: "allfutebol-2b569.firebaseapp.com",
+            databaseURL: "https://allfutebol-2b569-default-rtdb.firebaseio.com",
+            projectId: "allfutebol-2b569",
+            storageBucket: "allfutebol-2b569.firebasestorage.app",
+            messagingSenderId: "135898545609",
+            appId: "1:135898545609:web:d2db2d29a9e2c7c228fc18"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        let tournaments = {};
+        let teams = {};
+        let matches = {};
+        let activeId = "";
+
+        onValue(ref(db, "activeStandingsTournamentId"), (snap) => {
+            activeId = snap.val() || "";
+            renderStandingsOverlay();
+        });
+
+        onValue(ref(db, "tournaments"), (snap) => {
+            tournaments = snap.val() || {};
+            if (!activeId) activeId = Object.keys(tournaments)[0] || "";
+            renderStandingsOverlay();
+        });
+
+        onValue(ref(db, "teams"), (snap) => {
+            teams = snap.val() || {};
+            renderStandingsOverlay();
+        });
+
+        onValue(ref(db, "matches"), (snap) => {
+            matches = snap.val() || {};
+            renderStandingsOverlay();
+        });
+
+        function buildTableHtml(rows = []) {
+            const trs = rows.map((r, i) => {
+                const crest = r.logoUrl
+                    ? `<img src="${r.logoUrl}" class="team-crest" onerror="this.style.display='none'" alt="">`
+                    : "";
+                return `
+                    <tr>
+                        <td>${i + 1}º</td>
+                        <td><div class="team-cell">${crest}<span>${r.name}</span></div></td>
+                        <td class="pts-col">${r.pts}</td>
+                        <td>${r.p}</td>
+                        <td>${r.w}</td>
+                        <td>${r.d}</td>
+                        <td>${r.l}</td>
+                        <td>${r.gf}</td>
+                        <td>${r.ga}</td>
+                        <td>${r.gd > 0 ? `+${r.gd}` : r.gd}</td>
+                    </tr>
+                `;
+            }).join("");
+
+            return `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Time</th>
+                            <th>PTS</th>
+                            <th>J</th>
+                            <th>V</th>
+                            <th>E</th>
+                            <th>D</th>
+                            <th>GP</th>
+                            <th>GC</th>
+                            <th>SG</th>
+                        </tr>
+                    </thead>
+                    <tbody>${trs}</tbody>
+                </table>
+            `;
+        }
+
+        function renderStandingsOverlay() {
+            const wrapper = document.getElementById("standings-wrapper");
+            const t = tournaments[activeId];
+            if (!t) {
+                wrapper.classList.remove("visible");
+                return;
+            }
+
+            if (t.showStandingsOverlay) {
+                wrapper.classList.add("visible");
+            } else {
+                wrapper.classList.remove("visible");
+            }
+
+            document.getElementById("overlay-standings-title").textContent =
+                `${t.name || "CAMPEONATO"} • CLASSIFICAÇÃO`;
+            document.getElementById("overlay-standings-format").textContent =
+                t.format === "misto" ? "FASE DE GRUPOS" : "PONTOS CORRIDOS";
+
+            const { general, byGroup } = calculateTournamentStandings(activeId, t, teams, matches);
+            const bodyEl = document.getElementById("overlay-standings-body");
+            const groupKeys = Object.keys(byGroup).sort();
+
+            if (t.format === "misto" && groupKeys.length > 0) {
+                bodyEl.innerHTML = `<div class="groups-layout">${
+                    groupKeys.map(gk => `
+                        <div class="group-panel">
+                            <div class="group-label">Grupo ${gk}</div>
+                            ${buildTableHtml(byGroup[gk])}
+                        </div>
+                    `).join("")
+                }</div>`;
+            } else {
+                bodyEl.innerHTML = `<div class="group-panel">${buildTableHtml(general)}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
