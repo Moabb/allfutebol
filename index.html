@@ -368,6 +368,69 @@
             font-size: 14px;
         }
         .group-team-item:last-child { border-bottom: none; }
+
+        /* Lista rápida de eventos por jogador */
+        .quick-events-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            margin-top: 10px;
+        }
+        @media (max-width: 900px) {
+            .quick-events-grid { grid-template-columns: 1fr; }
+        }
+        .team-roster-panel {
+            background: #111827;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 14px;
+        }
+        .team-roster-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #334155;
+        }
+        .roster-list {
+            max-height: 360px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-right: 4px;
+        }
+        .roster-player-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            background: rgba(30, 41, 59, 0.75);
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 7px 10px;
+        }
+        .roster-player-info {
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .roster-player-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .btn-ev {
+            padding: 5px 8px;
+            font-size: 12px;
+            line-height: 1;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
@@ -635,35 +698,47 @@
                 </div>
             </div>
 
+            <!-- EVENTOS RÁPIDOS POR JOGADOR (1 CLIQUE) -->
             <div class="card" style="border-color: var(--sucesso);">
-                <h3 style="color: var(--sucesso);">⚡ EVENTOS DE JOGADOR NA PARTIDA (GOL / CARTÕES)</h3>
-                <div class="grid-config">
-                    <div class="form-group">
-                        <label>Lado / Time</label>
-                        <select id="event-side-select">
-                            <option value="home">Casa</option>
-                            <option value="away">Visitante</option>
-                        </select>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom: 8px;">
+                    <div>
+                        <h3 style="color: var(--sucesso); padding-bottom: 2px;">⚡ EVENTOS RÁPIDOS POR JOGADOR (1 CLIQUE)</h3>
+                        <span style="font-size: 12px; color: var(--texto-mutado);">
+                            Legenda: <b>⚽</b> Gol • <b>👟</b> Assistência • <b>🟨</b> Cartão Amarelo • <b>🟥</b> Cartão Vermelho • <b>⚠️</b> Falta
+                        </span>
                     </div>
-                    <div class="form-group">
-                        <label>Jogador</label>
-                        <select id="event-player-select"></select>
+                    <button id="btn-undo-last-event" class="btn-sm btn-muted">↩️ Desfazer Último Evento</button>
+                </div>
+
+                <div class="quick-events-grid">
+                    <div class="team-roster-panel">
+                        <div class="team-roster-header">
+                            <strong style="color: var(--primaria);">🏠 <span id="quick-ev-home-name">Casa</span></strong>
+                            <div class="roster-player-actions">
+                                <button type="button" class="btn-ev btn-success" onclick="triggerQuickPlayerEvent('home', null, 'goal')">+⚽ Time</button>
+                                <button type="button" class="btn-ev btn-warning" onclick="triggerQuickPlayerEvent('home', null, 'yellow_card')">+🟨</button>
+                                <button type="button" class="btn-ev btn-danger" onclick="triggerQuickPlayerEvent('home', null, 'red_card')">+🟥</button>
+                                <button type="button" class="btn-ev btn-muted" onclick="triggerQuickPlayerEvent('home', null, 'foul')">+⚠️</button>
+                            </div>
+                        </div>
+                        <div id="roster-list-home" class="roster-list"></div>
                     </div>
-                    <div class="form-group">
-                        <label>Tipo de Evento</label>
-                        <select id="event-type-select">
-                            <option value="goal">⚽ Gol (+1 Placar e +1 Gol Jogador)</option>
-                            <option value="assist">👟 Assistência (+1 Jogador)</option>
-                            <option value="yellow_card">🟨 Cartão Amarelo (+1 Placar e +1 CA)</option>
-                            <option value="red_card">🟥 Cartão Vermelho (+1 Placar e +1 CV)</option>
-                            <option value="foul">⚠️ Falta (+1 Placar e +1 Falta)</option>
-                        </select>
-                    </div>
-                    <div class="form-group" style="justify-content: flex-end;">
-                        <button id="btn-register-match-event" class="btn-success" style="width: 100%;">➕ Registrar Evento</button>
+
+                    <div class="team-roster-panel">
+                        <div class="team-roster-header">
+                            <strong style="color: var(--alerta);">✈️ <span id="quick-ev-away-name">Visitante</span></strong>
+                            <div class="roster-player-actions">
+                                <button type="button" class="btn-ev btn-success" onclick="triggerQuickPlayerEvent('away', null, 'goal')">+⚽ Time</button>
+                                <button type="button" class="btn-ev btn-warning" onclick="triggerQuickPlayerEvent('away', null, 'yellow_card')">+🟨</button>
+                                <button type="button" class="btn-ev btn-danger" onclick="triggerQuickPlayerEvent('away', null, 'red_card')">+🟥</button>
+                                <button type="button" class="btn-ev btn-muted" onclick="triggerQuickPlayerEvent('away', null, 'foul')">+⚠️</button>
+                            </div>
+                        </div>
+                        <div id="roster-list-away" class="roster-list"></div>
                     </div>
                 </div>
-                <div id="match-events-log" style="margin-top: 10px; font-size: 13px; color: var(--texto-mutado);"></div>
+
+                <div id="match-events-log" style="margin-top: 12px; font-size: 13px; color: var(--texto-mutado);"></div>
             </div>
 
             <div class="card" style="border-color: var(--alerta);">
@@ -1116,51 +1191,111 @@
                 });
         }
 
-        function populateEventPlayersSelect() {
-            const side = document.getElementById('event-side-select')?.value || 'home';
-            const sel = document.getElementById('event-player-select');
-            if (!sel) return;
-
+        function findTeamIdBySide(side) {
             const teamName = (localState.config?.[side]?.name || "").trim().toLowerCase();
-            const matchedTeamEntry = Object.entries(teamsData).find(
+            if (!teamName) return "";
+            const matched = Object.entries(teamsData).find(
                 ([, tm]) => (tm.name || "").trim().toLowerCase() === teamName
             );
-            const matchedTeamId = matchedTeamEntry ? matchedTeamEntry[0] : "";
-
-            const candidates = Object.entries(playersData)
-                .filter(([, p]) => matchedTeamId && p.teamId === matchedTeamId)
-                .sort(([, a], [, b]) => (Number(a.number) || 99) - (Number(b.number) || 99));
-
-            const prev = sel.value;
-            sel.innerHTML = '<option value="">-- Sem jogador específico --</option>';
-            candidates.forEach(([pid, p]) => {
-                sel.options.add(new Option(`${p.number ? `#${p.number} - ` : ""}${p.name}`, pid));
-            });
-            if (prev && candidates.some(([pid]) => pid === prev)) sel.value = prev;
+            return matched ? matched[0] : "";
         }
 
-        document.getElementById('event-side-select')?.addEventListener('change', populateEventPlayersSelect);
+        function getRosterPlayersForSide(side) {
+            const matchedTeamId = findTeamIdBySide(side);
+            if (matchedTeamId) {
+                const dbPlayers = Object.entries(playersData)
+                    .filter(([, p]) => p && p.teamId === matchedTeamId)
+                    .sort(([, a], [, b]) => (Number(a.number) || 99) - (Number(b.number) || 99))
+                    .map(([pid, p]) => ({
+                        id: pid,
+                        number: Number(p.number) || 0,
+                        name: p.name || "",
+                        teamId: matchedTeamId
+                    }));
+                if (dbPlayers.length > 0) return dbPlayers;
+            }
 
-        document.getElementById('btn-register-match-event')?.addEventListener('click', () => {
-            const side = document.getElementById('event-side-select').value;
-            const playerId = document.getElementById('event-player-select').value;
-            const type = document.getElementById('event-type-select').value;
+            const lines = (localState.config?.[side]?.players || "")
+                .split('\n')
+                .map(l => l.trim())
+                .filter(Boolean);
+
+            return lines.map((line, idx) => {
+                const match = line.match(/^(\d+)\s*-\s*(.+)$/);
+                return {
+                    id: `line_${side}_${idx}`,
+                    number: match ? Number(match[1]) : 0,
+                    name: match ? match[2].trim() : line,
+                    teamId: matchedTeamId
+                };
+            });
+        }
+
+        function renderQuickRosters() {
+            document.getElementById('quick-ev-home-name').textContent = localState.config?.home?.name || "Casa";
+            document.getElementById('quick-ev-away-name').textContent = localState.config?.away?.name || "Visitante";
+
+            ['home', 'away'].forEach(side => {
+                const container = document.getElementById(`roster-list-${side}`);
+                if (!container) return;
+                const list = getRosterPlayersForSide(side);
+
+                if (!list.length) {
+                    container.innerHTML = '<span style="color: var(--texto-mutado); font-size: 12px;">Nenhum jogador cadastrado ou escalado neste time.</span>';
+                    return;
+                }
+
+                container.innerHTML = "";
+                list.forEach(p => {
+                    const row = document.createElement('div');
+                    row.className = 'roster-player-row';
+
+                    const label = document.createElement('div');
+                    label.className = 'roster-player-info';
+                    label.title = `${p.number ? `#${p.number} - ` : ""}${p.name}`;
+                    label.textContent = `${p.number ? `#${p.number} • ` : ""}${p.name}`;
+
+                    const actions = document.createElement('div');
+                    actions.className = 'roster-player-actions';
+
+                    const buttonsCfg = [
+                        { type: 'goal', icon: '⚽', title: 'Gol', cls: 'btn-success' },
+                        { type: 'assist', icon: '👟', title: 'Assistência', cls: 'btn-muted' },
+                        { type: 'yellow_card', icon: '🟨', title: 'Cartão Amarelo', cls: 'btn-warning' },
+                        { type: 'red_card', icon: '🟥', title: 'Cartão Vermelho', cls: 'btn-danger' },
+                        { type: 'foul', icon: '⚠️', title: 'Falta', cls: 'btn-muted' }
+                    ];
+
+                    buttonsCfg.forEach(b => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `btn-ev ${b.cls}`;
+                        btn.textContent = b.icon;
+                        btn.title = `${b.title} — ${p.name}`;
+                        btn.onclick = () => window.triggerQuickPlayerEvent(side, p, b.type);
+                        actions.appendChild(btn);
+                    });
+
+                    row.appendChild(label);
+                    row.appendChild(actions);
+                    container.appendChild(row);
+                });
+            });
+        }
+
+        window.triggerQuickPlayerEvent = function(side, playerObj, type) {
             const minute = Math.floor((Number(localState.timer?.seconds) || 0) / 60);
-
-            const playerObj = playerId ? playersData[playerId] : null;
-            const teamName = (localState.config?.[side]?.name || "").trim().toLowerCase();
-            const matchedTeamEntry = Object.entries(teamsData).find(
-                ([, tm]) => (tm.name || "").trim().toLowerCase() === teamName
-            );
-            const teamId = playerObj?.teamId || (matchedTeamEntry ? matchedTeamEntry[0] : "");
+            const realPlayerId = playerObj && playersData[playerObj.id] ? playerObj.id : "";
+            const teamId = (realPlayerId && playersData[realPlayerId]?.teamId) || playerObj?.teamId || findTeamIdBySide(side);
+            const playerName = playerObj?.name || "";
 
             const evt = createMatchEventRecord({
                 matchId,
                 tournamentId: localState.meta?.tournamentId || localState.tournamentId || "",
                 side,
                 teamId,
-                playerId,
-                playerName: playerObj?.name || "",
+                playerId: realPlayerId,
+                playerName,
                 type,
                 minute
             });
@@ -1178,9 +1313,30 @@
                 window.changeStat(side, "fouls", 1);
             }
 
-            if (playerId && playerObj) {
-                const updatedStats = applyEventDeltaToPlayerStats(playerObj.stats || {}, type, 1);
-                update(ref(db, `players/${playerId}/stats`), updatedStats);
+            if (realPlayerId && playersData[realPlayerId]) {
+                const updatedStats = applyEventDeltaToPlayerStats(playersData[realPlayerId].stats || {}, type, 1);
+                update(ref(db, `players/${realPlayerId}/stats`), updatedStats);
+            }
+        };
+
+        document.getElementById('btn-undo-last-event')?.addEventListener('click', () => {
+            const entries = localState.events ? Object.entries(localState.events) : [];
+            if (!entries.length) return alert("Não há eventos para desfazer nesta partida.");
+            entries.sort(([, a], [, b]) => (b.createdAt || 0) - (a.createdAt || 0));
+            const [lastKey, lastEvt] = entries[0];
+
+            remove(ref(db, `matches/${matchId}/events/${lastKey}`));
+
+            if (lastEvt.side) {
+                if (lastEvt.type === "goal") window.changeStat(lastEvt.side, "goals", -1);
+                else if (lastEvt.type === "yellow_card") window.changeStat(lastEvt.side, "yellowCards", -1);
+                else if (lastEvt.type === "red_card") window.changeStat(lastEvt.side, "redCards", -1);
+                else if (lastEvt.type === "foul") window.changeStat(lastEvt.side, "fouls", -1);
+            }
+
+            if (lastEvt.playerId && playersData[lastEvt.playerId]) {
+                const updatedStats = applyEventDeltaToPlayerStats(playersData[lastEvt.playerId].stats || {}, lastEvt.type, -1);
+                update(ref(db, `players/${lastEvt.playerId}/stats`), updatedStats);
             }
         });
 
@@ -1199,7 +1355,7 @@
                 red_card: "🟥 Cartão Vermelho",
                 foul: "⚠️ Falta"
             };
-            const sorted = [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
+            const sorted = [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 8);
             logEl.innerHTML = sorted.map(e =>
                 `<span class="badge-pill" style="margin-right:6px; margin-bottom:4px;">${e.minute}' • ${labels[e.type] || e.type}${e.playerName ? ` (${e.playerName})` : ""}</span>`
             ).join("");
@@ -1234,14 +1390,14 @@
                 refreshTeamSelects();
                 renderDrawBoard();
                 renderStandingsBoard();
-                populateEventPlayersSelect();
+                renderQuickRosters();
             });
 
             onValue(ref(db, 'players'), (snap) => {
                 playersData = snap.val() || {};
                 renderPlayers();
                 syncTeamRostersText();
-                populateEventPlayersSelect();
+                renderQuickRosters();
             });
         }
 
@@ -2179,7 +2335,7 @@
 
             populateSubSelects('home');
             populateSubSelects('away');
-            populateEventPlayersSelect();
+            renderQuickRosters();
             renderMatchEventsLog();
 
             ['home', 'away'].forEach(side => {
