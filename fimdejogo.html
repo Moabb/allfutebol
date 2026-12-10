@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Overlay - Fim de Jogo</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght=700;900&family=Space+Grotesk:wght=500;700&family=Kanit:wght=600;800&display=swap');
+
+        /* Configuração de transparência absoluta para o OBS Studio */
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: transparent !important;
+            overflow: hidden;
+            font-family: 'Space Grotesk', sans-serif;
+            color: #ffffff;
+        }
+
+        #endgame-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -60%);
+            width: 1350px;
+            padding: 40px;
+            box-sizing: border-box;
+            opacity: 0;
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            backdrop-filter: blur(10px);
+            text-align: center;
+        }
+
+        #endgame-wrapper.visible {
+            opacity: 1;
+            transform: translate(-50%, -50%);
+        }
+
+        .main-container {
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 27, 75, 0.98) 100%);
+            border: 3px solid #f59e0b;
+            border-radius: 24px;
+            padding: 10px 10PX 20PX 10PX;
+            box-shadow: 0 40px 80px rgba(0,0,0,0.8);
+            position: relative;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: #f59e0b;
+            color: #000000;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 16px;
+            font-weight: 900;
+            padding: 6px 24px;
+            border-radius: 20px;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 5px;
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+        }
+
+        /* Grid de Placar Principal */
+        .scoreboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 180px 1fr;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .team-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            border-radius: 16px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.5s ease;
+        }
+
+        .team-block.winner {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(255,255,255,0.02) 100%);
+            border-color: rgba(245, 158, 11, 0.4);
+            box-shadow: 0 0 30px 20PX rgba(245, 158, 11, 0.15);
+        }
+
+        .team-color-indicator {
+            width: 45px;
+            height: 8px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+
+        .team-name {
+            font-family: 'Kanit', sans-serif;
+            font-size: 32px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            max-width: 440px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .score-display {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 65px;
+            font-weight: 900;
+            line-height: 1;
+            margin-top: 0px;
+            text-shadow: 0 4px 8px rgba(0,0,0,0.5);
+        }
+
+        .center-vs {
+            font-family: 'Kanit', sans-serif;
+            font-size: 26px;
+            font-weight: 800;
+            color: rgba(255,255,255,0.3);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        /* Caixa de Resultados de Pênaltis */
+        .penalties-box {
+            margin-top: 35px;
+            padding: 15px 40px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            border: 1px dashed rgba(245, 158, 11, 0.3);
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .penalties-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            color: #f59e0b;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .penalties-score-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 25px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 28px;
+            font-weight: 900;
+            color: #ffffff;
+        }
+
+        .pen-label {
+            font-size: 14px;
+            color: rgba(255,255,255,0.4);
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="endgame-wrapper">
+        <div class="main-container">
+            <div class="header-badge">Fim de Jogo</div>
+            
+            <div class="scoreboard-grid">
+                <div class="team-block" id="block-home">
+                    <div class="team-color-indicator" id="color-home"></div>
+                    <div class="team-name" id="name-home">CASA</div>
+                    <div class="score-display" id="score-home">0</div>
+                </div>
+
+                <div class="center-vs">X</div>
+
+                <div class="team-block" id="block-away">
+                    <div class="team-color-indicator" id="color-away"></div>
+                    <div class="team-name" id="name-away">VISITANTE</div>
+                    <div class="score-display" id="score-away">0</div>
+                </div>
+            </div>
+
+            <div class="penalties-box" id="ui-penalties-box">
+                <div class="penalties-title">Decisão por Pênaltis</div>
+                <div class="penalties-score-row">
+                    <span id="pen-score-home">0</span>
+                    <span class="pen-label">X</span>
+                    <span id="pen-score-away">0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCTdtN8si_PiDnUtM2kDPuVaBkSF4iZa9Y",
+            authDomain: "allfutebol-2b569.firebaseapp.com",
+            databaseURL: "https://allfutebol-2b569-default-rtdb.firebaseio.com",
+            projectId: "allfutebol-2b569",
+            storageBucket: "allfutebol-2b569.firebasestorage.app",
+            messagingSenderId: "135898545609",
+            appId: "1:135898545609:web:d2db2d29a9e2c7c228fc18"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        const activeMatchRef = ref(db, 'activeMatchId');
+
+        onValue(activeMatchRef, (snapshot) => {
+            const activeId = snapshot.val() || "jogo_padrao";
+            console.log("Tela final sincronizada na partida ativa:", activeId);
+
+            const matchRef = ref(db, 'matches/' + activeId);
+
+            onValue(matchRef, (matchSnapshot) => {
+                const data = matchSnapshot.val();
+                if (!data) return;
+
+                // 1. Controle de Visibilidade Baseado no Painel
+                const wrapper = document.getElementById('endgame-wrapper');
+                const isVisible = data.overlays && data.overlays.endgame;
+
+                if (!isVisible) {
+                    wrapper.classList.remove('visible');
+                    return;
+                }
+
+                wrapper.classList.add('visible');
+
+                // Mapeamento correto dos IDs visuais do design clássico/elegante
+                document.getElementById('name-home').textContent = data.config.home.name;
+                document.getElementById('name-away').textContent = data.config.away.name;
+                document.getElementById('color-home').style.backgroundColor = data.config.home.color1 || "#3b82f6";
+                document.getElementById('color-away').style.backgroundColor = data.config.away.color1 || "#ef4444";
+
+                // 3. APLICAR GOLS DO TEMPO NORMAL (Lógica funcional mantida idêntica)
+                const goalsHome = data.stats?.home?.goals || 0;
+                const goalsAway = data.stats?.away?.goals || 0;
+                document.getElementById('score-home').textContent = goalsHome;
+                document.getElementById('score-away').textContent = goalsAway;
+
+                // 4. VERIFICAR ESTRUTURA DE PÊNALTIS COM CONTAGEM DE VALORES '1' (Lógica funcional mantida idêntica)
+                const penData = data.penalties || {};
+                
+                const getSortedShots = (shotsObj) => {
+                    if (!shotsObj) return [];
+                    if (Array.isArray(shotsObj)) return shotsObj;
+                    return Object.keys(shotsObj)
+                        .sort((a, b) => parseInt(a) - parseInt(b))
+                        .map(key => shotsObj[key]);
+                };
+
+                const homeShots = getSortedShots(penData.home);
+                const awayShots = getSortedShots(penData.away);
+
+                const penGoalsHome = homeShots.filter(status => String(status).trim() === '1').length;
+                const penGoalsAway = awayShots.filter(status => String(status).trim() === '1').length;
+
+                const penBox = document.getElementById('ui-penalties-box');
+                if (penGoalsHome > 0 || penGoalsAway > 0) {
+                    penBox.style.display = 'block';
+                    document.getElementById('pen-score-home').textContent = penGoalsHome;
+                    document.getElementById('pen-score-away').textContent = penGoalsAway;
+                } else {
+                    penBox.style.display = 'none';
+                }
+
+                // 5. Determinar Quem é o Grande Vencedor da Partida para Destacar na Tela
+                const blockHome = document.getElementById('block-home');
+                const blockAway = document.getElementById('block-away');
+                
+                blockHome.classList.remove('winner');
+                blockAway.classList.remove('winner');
+
+                if (goalsHome > goalsAway || (goalsHome === goalsAway && penGoalsHome > penGoalsAway)) {
+                    blockHome.classList.add('winner');
+                } else if (goalsAway > goalsHome || (goalsHome === goalsAway && penGoalsAway > penGoalsHome)) {
+                    blockAway.classList.add('winner');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
