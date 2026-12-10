@@ -1,5 +1,7 @@
 // tournamentEngine.js - Motor de Formatos, Sorteios e Chaveamentos (Fase 2)
 
+const GROUP_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
 export function shuffleArray(items) {
     const arr = [...items];
     for (let i = arr.length - 1; i > 0; i--) {
@@ -9,25 +11,72 @@ export function shuffleArray(items) {
     return arr;
 }
 
+export function normalizeGroupsStructure(rawGroups = {}, groupCount = 4) {
+    const safeCount = Math.max(1, Math.min(26, Number(groupCount) || 4));
+    const groups = {};
+
+    for (let i = 0; i < safeCount; i++) {
+        const gKey = GROUP_LETTERS[i];
+        const list = Array.isArray(rawGroups?.[gKey])
+            ? rawGroups[gKey]
+            : Object.values(rawGroups?.[gKey] || {});
+
+        groups[gKey] = list
+            .filter(item => item && item.id)
+            .map(item => ({ ...item, group: gKey }));
+    }
+
+    return groups;
+}
+
+export function assignTeamToGroup(rawGroups = {}, team, targetGroupKey = "", groupCount = 4) {
+    if (!team || !team.id) {
+        return normalizeGroupsStructure(rawGroups, groupCount);
+    }
+
+    const groups = normalizeGroupsStructure(rawGroups, groupCount);
+
+    Object.keys(groups).forEach(gKey => {
+        groups[gKey] = groups[gKey].filter(item => item.id !== team.id);
+    });
+
+    const normalizedTarget = String(targetGroupKey || "").toUpperCase();
+    if (normalizedTarget && groups[normalizedTarget]) {
+        groups[normalizedTarget].push({
+            id: team.id,
+            name: team.name,
+            shortName: team.shortName || "",
+            logoUrl: team.logoUrl || "",
+            pot: team.pot ?? 0,
+            coach: team.coach || "",
+            tactic: team.tactic || "4-4-2",
+            color1: team.color1 || "#3b82f6",
+            color2: team.color2 || "#ffffff",
+            group: normalizedTarget
+        });
+    }
+
+    return groups;
+}
+
 export function buildGroups(teams, groupCount = 4, randomize = true) {
-    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
     const safeCount = Math.max(1, Math.min(groupCount, teams.length || 1));
     const pool = randomize ? shuffleArray(teams) : [...teams];
 
     const groups = {};
     for (let g = 0; g < safeCount; g++) {
-        groups[letters[g]] = [];
+        groups[GROUP_LETTERS[g]] = [];
     }
 
     pool.forEach((team, index) => {
-        const gKey = letters[index % safeCount];
+        const gKey = GROUP_LETTERS[index % safeCount];
         groups[gKey].push({ ...team, group: gKey });
     });
 
     return groups;
 }
 
-export function generateRoundRobinMatches(teams, doubleRound = true) {
+export function generateRoundRobinMatches(teams, doubleRound = true, groupPrefix = "") {
     const list = [...teams];
     if (list.length < 2) return [];
 
@@ -43,7 +92,9 @@ export function generateRoundRobinMatches(teams, doubleRound = true) {
     const rotating = [...list];
 
     for (let r = 0; r < roundsCount; r++) {
-        const roundName = `Rodada ${r + 1}`;
+        const roundName = groupPrefix
+            ? `Grupo ${groupPrefix} • Rodada ${r + 1}`
+            : `Rodada ${r + 1}`;
 
         for (let m = 0; m < matchesPerRound; m++) {
             const t1 = rotating[m];
@@ -53,9 +104,13 @@ export function generateRoundRobinMatches(teams, doubleRound = true) {
                 const swapHomeAway = r % 2 === 1 && m === 0;
                 const home = swapHomeAway ? t2 : t1;
                 const away = swapHomeAway ? t1 : t2;
+                const baseId = groupPrefix
+                    ? `grp_${groupPrefix.toLowerCase()}_r${r + 1}_m${m + 1}`
+                    : `rr_r${r + 1}_m${m + 1}`;
 
                 fixtures.push({
-                    id: `rr_r${r + 1}_m${m + 1}`,
+                    id: baseId,
+                    group: groupPrefix || null,
                     round: roundName,
                     leg: 1,
                     homeTeamId: home.id,
@@ -80,10 +135,15 @@ export function generateRoundRobinMatches(teams, doubleRound = true) {
         const firstLegCount = fixtures.length;
         for (let i = 0; i < firstLegCount; i++) {
             const base = fixtures[i];
-            const roundNum = parseInt(base.round.replace(/\D+/g, ""), 10) || 1;
+            const roundNum = parseInt(String(base.round).split("•").pop().replace(/\D+/g, ""), 10) || 1;
+            const voltaRound = groupPrefix
+                ? `Grupo ${groupPrefix} • Rodada ${roundNum + roundsCount}`
+                : `Rodada ${roundNum + roundsCount}`;
+
             fixtures.push({
                 id: `${base.id}_volta`,
-                round: `Rodada ${roundNum + roundsCount}`,
+                group: base.group || null,
+                round: voltaRound,
                 leg: 2,
                 homeTeamId: base.awayTeamId,
                 awayTeamId: base.homeTeamId,
@@ -98,6 +158,20 @@ export function generateRoundRobinMatches(teams, doubleRound = true) {
     }
 
     return fixtures;
+}
+
+export function generateGroupMatches(rawGroups = {}, doubleRound = false) {
+    const groups = normalizeGroupsStructure(rawGroups, Object.keys(rawGroups).length || 4);
+    const allFixtures = [];
+
+    Object.keys(groups).sort().forEach(gKey => {
+        const groupTeams = groups[gKey] || [];
+        if (groupTeams.length >= 2) {
+            allFixtures.push(...generateRoundRobinMatches(groupTeams, doubleRound, gKey));
+        }
+    });
+
+    return allFixtures;
 }
 
 export function generateKnockoutBracket(teams, mode = "sorteio_livre", doubleLeg = false) {
