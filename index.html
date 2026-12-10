@@ -1018,10 +1018,7 @@
             generateGroupMatches,
             generateKnockoutBracket,
             generateOlympicCrossover,
-            buildLiveMatchPayload,
-            createMatchEventRecord,
-            applyEventDeltaToPlayerStats,
-            consolidateTournamentScorersAndCards
+            buildLiveMatchPayload
         } from "./tournamentEngine.js";
         import {
             calculateTournamentStandings,
@@ -1063,7 +1060,8 @@
             timer: { seconds: 0, period: "1° TEMPO", isRunning: false, injuryTime: 0, showInjury: false },
             penalties: { home: [0,0,0,0,0], away: [0,0,0,0,0] },
             overlays: { inicio: false, placar: false, lineupHome: false, lineupAway: false, substitution: false, stats: false, penalties: false, endgame: false },
-            substitution: { team: "", playerOut: "", playerIn: "", timestamp: 0 }
+            substitution: { team: "", playerOut: "", playerIn: "", timestamp: 0 },
+            events: {}
         };
 
         let localState = JSON.parse(JSON.stringify(defaultState));
@@ -1087,6 +1085,31 @@
         document.getElementById('login-password').addEventListener('keypress', (e) => {
             if (e.key === 'Enter') efetuarLogin();
         });
+
+        function efetuarLogin() {
+            const email = document.getElementById('login-email').value.trim();
+            const senha = document.getElementById('login-password').value;
+            const erroEl = document.getElementById('login-error');
+
+            if (!email || !senha) {
+                erroEl.textContent = "⚠️ Preencha o e-mail e a senha.";
+                erroEl.style.display = 'block';
+                return;
+            }
+
+            signInWithEmailAndPassword(auth, email, senha)
+                .then(() => {
+                    document.getElementById('login-overlay').style.display = 'none';
+                    document.getElementById('main-content').style.display = 'block';
+                    initListeners();
+                    connectToMatch();
+                })
+                .catch(() => {
+                    erroEl.textContent = "⚠️ E-mail ou senha incorretos!";
+                    erroEl.style.display = 'block';
+                    document.getElementById('login-password').value = '';
+                });
+        }
 
         function populateEventPlayersSelect() {
             const side = document.getElementById('event-side-select')?.value || 'home';
@@ -1126,7 +1149,7 @@
             );
             const teamId = playerObj?.teamId || (matchedTeamEntry ? matchedTeamEntry[0] : "");
 
-            const evt = createMatchEventRecord({
+            const evt = {
                 matchId,
                 tournamentId: localState.meta?.tournamentId || localState.tournamentId || "",
                 side,
@@ -1134,13 +1157,13 @@
                 playerId,
                 playerName: playerObj?.name || "",
                 type,
-                minute
-            });
+                minute,
+                createdAt: Date.now()
+            };
 
             const newEventKey = push(ref(db, `matches/${matchId}/events`)).key;
             update(ref(db, `matches/${matchId}/events`), { [newEventKey]: evt });
 
-            // Atualiza placar / estatísticas da partida quando aplicável
             if (type === "goal") {
                 window.changeStat(side, "goals", 1);
             } else if (type === "yellow_card") {
@@ -1151,10 +1174,14 @@
                 window.changeStat(side, "fouls", 1);
             }
 
-            // Atualiza métricas individuais do jogador selecionado
             if (playerId && playerObj) {
-                const updatedStats = applyEventDeltaToPlayerStats(playerObj.stats || {}, type, 1);
-                update(ref(db, `players/${playerId}/stats`), updatedStats);
+                const st = { ...(playerObj.stats || { games: 0, goals: 0, assists: 0, yellowCards: 0, redCards: 0, fouls: 0 }) };
+                if (type === "goal") st.goals = Math.max(0, (st.goals || 0) + 1);
+                if (type === "assist") st.assists = Math.max(0, (st.assists || 0) + 1);
+                if (type === "yellow_card") st.yellowCards = Math.max(0, (st.yellowCards || 0) + 1);
+                if (type === "red_card") st.redCards = Math.max(0, (st.redCards || 0) + 1);
+                if (type === "foul") st.fouls = Math.max(0, (st.fouls || 0) + 1);
+                update(ref(db, `players/${playerId}/stats`), st);
             }
         });
 
@@ -1177,41 +1204,6 @@
             logEl.innerHTML = sorted.map(e =>
                 `<span class="badge-pill" style="margin-right:6px; margin-bottom:4px;">${e.minute}' • ${labels[e.type] || e.type}${e.playerName ? ` (${e.playerName})` : ""}</span>`
             ).join("");
-        }
-
-        document.getElementById('btn-toggle-standings-overlay')?.addEventListener('click', () => {
-            const tid = document.getElementById('standings-tournament-select')?.value;
-            if (!tid || !tournamentsData[tid]) return alert("Selecione um campeonato.");
-            const current = Boolean(tournamentsData[tid].showStandingsOverlay);
-            set(ref(db, 'activeStandingsTournamentId'), tid);
-            update(ref(db, `tournaments/${tid}`), {
-                showStandingsOverlay: !current
-            });
-        });
-
-        function efetuarLogin() {
-            const email = document.getElementById('login-email').value.trim();
-            const senha = document.getElementById('login-password').value;
-            const erroEl = document.getElementById('login-error');
-
-            if (!email || !senha) {
-                erroEl.textContent = "⚠️ Preencha o e-mail e a senha.";
-                erroEl.style.display = 'block';
-                return;
-            }
-
-            signInWithEmailAndPassword(auth, email, senha)
-                .then(() => {
-                    document.getElementById('login-overlay').style.display = 'none';
-                    document.getElementById('main-content').style.display = 'block';
-                    initListeners();
-                    connectToMatch();
-                })
-                .catch(() => {
-                    erroEl.textContent = "⚠️ E-mail ou senha incorretos!";
-                    erroEl.style.display = 'block';
-                    document.getElementById('login-password').value = '';
-                });
         }
 
         function initListeners() {
@@ -1243,12 +1235,14 @@
                 refreshTeamSelects();
                 renderDrawBoard();
                 renderStandingsBoard();
+                populateEventPlayersSelect();
             });
 
             onValue(ref(db, 'players'), (snap) => {
                 playersData = snap.val() || {};
                 renderPlayers();
                 syncTeamRostersText();
+                populateEventPlayersSelect();
             });
         }
 
@@ -1440,7 +1434,6 @@
         document.getElementById('btn-apply-home').addEventListener('click', () => applyRegisteredTeamToSide('home'));
         document.getElementById('btn-apply-away').addEventListener('click', () => applyRegisteredTeamToSide('away'));
 
-        // CRUD Campeonatos
         document.getElementById('btn-save-tournament').addEventListener('click', () => {
             const name = document.getElementById('tourn-name').value.trim();
             if (!name) return alert("Informe o nome do campeonato.");
@@ -1509,7 +1502,6 @@
             document.getElementById('tourn-leg-mode').value = t.legMode || "single";
         };
 
-        // Sorteio & Chaveamento (Fase 2)
         document.getElementById('draw-tournament-select').addEventListener('change', () => {
             const tid = document.getElementById('draw-tournament-select').value;
             const t = tournamentsData[tid];
@@ -1751,7 +1743,6 @@
             alert(`Confronto enviado para o jogo ao vivo (${newMatchKey})!`);
         };
 
-        // CRUD Times
         document.getElementById('btn-save-team').addEventListener('click', () => {
             const name = document.getElementById('team-name').value.trim();
             if (!name) return alert("Informe o nome do time.");
@@ -1824,7 +1815,6 @@
             document.getElementById('team-color2').value = tm.color2 || "#ffffff";
         };
 
-        // CRUD Jogadores & Métricas
         document.getElementById('btn-save-player').addEventListener('click', () => {
             const name = document.getElementById('player-name').value.trim();
             const teamId = document.getElementById('player-team').value;
@@ -1909,7 +1899,6 @@
             }
         };
 
-        // Controle ao Vivo
         document.getElementById('btn-toggle-config').addEventListener('click', () => {
             const content = document.getElementById('config-content');
             content.classList.toggle('minimized');
@@ -2178,6 +2167,8 @@
 
             populateSubSelects('home');
             populateSubSelects('away');
+            populateEventPlayersSelect();
+            renderMatchEventsLog();
 
             ['home', 'away'].forEach(side => {
                 for (const stat in localState.stats[side]) {
