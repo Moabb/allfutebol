@@ -582,6 +582,10 @@
                 </div>
             </div>
 
+            <div class="table-actions" style="margin-bottom: 20px; justify-content: flex-end;">
+                <button id="btn-finish-match" class="btn-danger">🏁 Encerrar Partida &amp; Consolidar no Campeonato</button>
+            </div>
+
             <div class="live-container">
                 <div class="card" style="margin:0;">
                     <h3>Estatísticas: <span id="lbl-side-home">Casa</span></h3>
@@ -738,6 +742,18 @@
                     </thead>
                     <tbody id="tournaments-tbody"></tbody>
                 </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+                <h3 style="padding:0;">📊 Classificação do Campeonato (Geral e Grupos)</h3>
+                <div class="form-group" style="margin:0; min-width:260px;">
+                    <select id="standings-tournament-select"></select>
+                </div>
+            </div>
+            <div id="standings-container" style="margin-top: 15px;">
+                <span style="color: var(--texto-mutado);">Cadastre ou selecione um campeonato para visualizar a classificação.</span>
             </div>
         </div>
 
@@ -970,7 +986,9 @@
             generateGroupMatches,
             generateKnockoutBracket,
             generateOlympicCrossover,
-            buildLiveMatchPayload
+            buildLiveMatchPayload,
+            calculateTournamentStandings,
+            applyMatchResultToFixtures
         } from "./tournamentEngine.js";
 
         const firebaseConfig = {
@@ -1059,16 +1077,17 @@
 
         function initListeners() {
             onValue(ref(db, 'matches'), (snap) => {
+                matchesData = snap.val() || {};
                 const selectEl = document.getElementById('match-id-select');
                 const currentVal = selectEl.value;
                 selectEl.innerHTML = "";
-                const data = snap.val();
-                if (data) {
-                    Object.keys(data).forEach(k => selectEl.options.add(new Option(k, k)));
-                    if (currentVal && data[currentVal]) selectEl.value = currentVal;
+                if (Object.keys(matchesData).length > 0) {
+                    Object.keys(matchesData).forEach(k => selectEl.options.add(new Option(k, k)));
+                    if (currentVal && matchesData[currentVal]) selectEl.value = currentVal;
                 } else {
                     selectEl.options.add(new Option("jogo_padrao", "jogo_padrao"));
                 }
+                renderStandingsBoard();
             });
 
             onValue(ref(db, 'tournaments'), (snap) => {
@@ -1091,6 +1110,121 @@
                 syncTeamRostersText();
             });
         }
+
+        document.getElementById('btn-finish-match').addEventListener('click', async () => {
+            if (!confirm("Encerrar esta partida, ativar tela de Fim de Jogo e atualizar o campeonato?")) return;
+
+            const finishedAt = Date.now();
+            await update(ref(db, `matches/${matchId}`), {
+                finished: true,
+                finishedAt,
+                timer: { ...localState.timer, isRunning: false },
+                overlays: { ...localState.overlays, endgame: true }
+            });
+
+            const tournId = localState.meta?.tournamentId || localState.tournamentId || "";
+            const fixtureId = localState.meta?.fixtureId || "";
+
+            if (tournId && fixtureId && tournamentsData[tournId]) {
+                const currentFixtures = tournamentsData[tournId].fixtures || [];
+                const updatedFixtures = applyMatchResultToFixtures(currentFixtures, fixtureId, {
+                    ...localState,
+                    stats: {
+                        home: { goals: Number(document.getElementById('val-home-goals').textContent) || 0 },
+                        away: { goals: Number(document.getElementById('val-away-goals').textContent) || 0 }
+                    }
+                });
+                await update(ref(db, `tournaments/${tournId}`), {
+                    fixtures: updatedFixtures,
+                    updatedAt: finishedAt
+                });
+                alert("Partida encerrada e resultado gravado no confronto do campeonato!");
+            } else {
+                alert("Partida encerrada no placar ao vivo!");
+            }
+        });
+
+        function renderStandingsTableHtml(rows = []) {
+            if (!rows.length) {
+                return '<span style="color: var(--texto-mutado); font-size: 13px;">Sem times ou jogos computados.</span>';
+            }
+            const bodyHtml = rows.map((r, idx) => {
+                const crest = r.logoUrl ? `<img src="${r.logoUrl}" class="crest-thumb" alt="">` : "";
+                return `
+                    <tr>
+                        <td><strong>${idx + 1}º</strong></td>
+                        <td><div style="display:flex; align-items:center; gap:8px;">${crest}<span>${r.name}</span></div></td>
+                        <td><strong>${r.pts}</strong></td>
+                        <td>${r.p}</td>
+                        <td>${r.w}</td>
+                        <td>${r.d}</td>
+                        <td>${r.l}</td>
+                        <td>${r.gf}</td>
+                        <td>${r.ga}</td>
+                        <td><strong>${r.gd > 0 ? `+${r.gd}` : r.gd}</strong></td>
+                    </tr>
+                `;
+            }).join("");
+
+            return `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Pos</th>
+                            <th>Time</th>
+                            <th>PTS</th>
+                            <th>J</th>
+                            <th>V</th>
+                            <th>E</th>
+                            <th>D</th>
+                            <th>GP</th>
+                            <th>GC</th>
+                            <th>SG</th>
+                        </tr>
+                    </thead>
+                    <tbody>${bodyHtml}</tbody>
+                </table>
+            `;
+        }
+
+        function renderStandingsBoard() {
+            const sel = document.getElementById('standings-tournament-select');
+            const container = document.getElementById('standings-container');
+            if (!sel || !container) return;
+
+            const prev = sel.value;
+            sel.innerHTML = "";
+            Object.entries(tournamentsData).forEach(([tid, t]) => {
+                sel.options.add(new Option(`${t.name} (${t.season || "2026"})`, tid));
+            });
+            if (prev && tournamentsData[prev]) {
+                sel.value = prev;
+            } else if (sel.options.length > 0) {
+                sel.selectedIndex = 0;
+            }
+
+            const tid = sel.value;
+            if (!tid || !tournamentsData[tid]) {
+                container.innerHTML = '<span style="color: var(--texto-mutado);">Cadastre ou selecione um campeonato para visualizar a classificação.</span>';
+                return;
+            }
+
+            const { general, byGroup } = calculateTournamentStandings(tid, tournamentsData[tid], teamsData, matchesData);
+            const groupKeys = Object.keys(byGroup).sort();
+
+            if (tournamentsData[tid].format === "misto" && groupKeys.length > 0) {
+                container.innerHTML = groupKeys.map(gk => `
+                    <div class="group-box" style="margin-bottom: 16px;">
+                        <h4 style="color: var(--alerta);">Grupo ${gk}</h4>
+                        ${renderStandingsTableHtml(byGroup[gk])}
+                    </div>
+                `).join("");
+            } else {
+                container.innerHTML = renderStandingsTableHtml(general);
+            }
+        }
+
+        document.getElementById('standings-tournament-select')?.addEventListener('change', renderStandingsBoard);
 
         function refreshTournamentSelects() {
             ['team-tournament', 'match-tournament-select', 'draw-tournament-select'].forEach(id => {
