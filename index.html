@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AllFutebol - Gestão, Sorteio e Transmissão (Fase 2)</title>
+    <title>AllFutebol - Gestão, Sorteio e Transmissão (Fase 3)</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
 
@@ -392,7 +392,7 @@
         <div class="top-nav">
             <div>
                 <h2 style="padding: 0; color: var(--sucesso); font-size: 20px;">⚽ ALLFUTEBOL</h2>
-                <span style="font-size: 12px; color: var(--texto-mutado);">Projeto: allfutebol-2b569 • Fase 2 (Brasões, Formatos, Sorteio &amp; Chaveamento)</span>
+                <span style="font-size: 12px; color: var(--texto-mutado);">Projeto: allfutebol-2b569 • Fase 3 (Classificação, Encerramento &amp; Transmissão)</span>
             </div>
             <div class="nav-tabs">
                 <button class="nav-tab active" data-tab="tab-live">🔴 Controle ao Vivo</button>
@@ -743,17 +743,18 @@
                     <tbody id="tournaments-tbody"></tbody>
                 </table>
             </div>
-        </div>
 
-        <div class="card">
-            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
-                <h3 style="padding:0;">📊 Classificação do Campeonato (Geral e Grupos)</h3>
-                <div class="form-group" style="margin:0; min-width:260px;">
-                    <select id="standings-tournament-select"></select>
+            <div class="card">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+                    <h3 style="padding:0;">📊 Classificação do Campeonato (Geral e Grupos)</h3>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                        <select id="standings-tournament-select" style="min-width:240px;"></select>
+                        <button id="btn-toggle-standings-overlay" class="btn-muted">📺 Alternar Overlay Classificação</button>
+                    </div>
                 </div>
-            </div>
-            <div id="standings-container" style="margin-top: 15px;">
-                <span style="color: var(--texto-mutado);">Cadastre ou selecione um campeonato para visualizar a classificação.</span>
+                <div id="standings-container" style="margin-top: 15px;">
+                    <span style="color: var(--texto-mutado);">Cadastre ou selecione um campeonato para visualizar a classificação.</span>
+                </div>
             </div>
         </div>
 
@@ -986,10 +987,12 @@
             generateGroupMatches,
             generateKnockoutBracket,
             generateOlympicCrossover,
-            buildLiveMatchPayload,
+            buildLiveMatchPayload
+        } from "./tournamentEngine.js";
+        import {
             calculateTournamentStandings,
             applyMatchResultToFixtures
-        } from "./tournamentEngine.js";
+        } from "./standingsEngine.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCTdtN8si_PiDnUtM2kDPuVaBkSF4iZa9Y",
@@ -1006,6 +1009,7 @@
         const auth = getAuth(app);
 
         let matchId = "jogo_padrao";
+        let matchesData = {};
         let tournamentsData = {};
         let teamsData = {};
         let playersData = {};
@@ -1095,6 +1099,7 @@
                 renderTournaments();
                 refreshTournamentSelects();
                 renderDrawBoard();
+                renderStandingsBoard();
             });
 
             onValue(ref(db, 'teams'), (snap) => {
@@ -1102,6 +1107,7 @@
                 renderTeams();
                 refreshTeamSelects();
                 renderDrawBoard();
+                renderStandingsBoard();
             });
 
             onValue(ref(db, 'players'), (snap) => {
@@ -1225,6 +1231,16 @@
         }
 
         document.getElementById('standings-tournament-select')?.addEventListener('change', renderStandingsBoard);
+
+        document.getElementById('btn-toggle-standings-overlay')?.addEventListener('click', () => {
+            const tid = document.getElementById('standings-tournament-select')?.value;
+            if (!tid || !tournamentsData[tid]) return alert("Selecione um campeonato.");
+            const current = Boolean(tournamentsData[tid].showStandingsOverlay);
+            set(ref(db, 'activeStandingsTournamentId'), tid);
+            update(ref(db, `tournaments/${tid}`), {
+                showStandingsOverlay: !current
+            });
+        });
 
         function refreshTournamentSelects() {
             ['team-tournament', 'match-tournament-select', 'draw-tournament-select'].forEach(id => {
