@@ -369,7 +369,6 @@
         }
         .group-team-item:last-child { border-bottom: none; }
 
-        /* Lista rápida de eventos por jogador */
         .quick-events-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -698,7 +697,6 @@
                 </div>
             </div>
 
-            <!-- EVENTOS RÁPIDOS POR JOGADOR (1 CLIQUE) -->
             <div class="card" style="border-color: var(--sucesso);">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom: 8px;">
                     <div>
@@ -853,9 +851,10 @@
             <div class="card">
                 <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
                     <h3 style="padding:0;">📊 Classificação do Campeonato (Geral e Grupos)</h3>
-                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-                        <select id="standings-tournament-select" style="min-width:240px;"></select>
+                    <div class="table-actions" style="align-items:center;">
+                        <select id="standings-tournament-select" style="min-width:220px;"></select>
                         <button id="btn-toggle-standings-overlay" class="btn-muted">📺 Alternar Overlay Classificação</button>
+                        <button id="btn-toggle-tourn-overlay-standings" class="btn-warning">⚽ Alternar Overlay Artilharia / Mata-Mata</button>
                     </div>
                 </div>
                 <div id="standings-container" style="margin-top: 15px;">
@@ -906,8 +905,11 @@
                         </select>
                     </div>
                     <div class="form-group" style="justify-content: flex-end;">
-                        <label>Overlay de Sorteio no OBS</label>
-                        <button id="btn-toggle-draw-overlay" class="btn-muted">📺 Alternar Overlay Sorteio</button>
+                        <label>Overlays no OBS</label>
+                        <div class="table-actions">
+                            <button id="btn-toggle-draw-overlay" class="btn-muted">📺 Alternar Overlay Sorteio</button>
+                            <button id="btn-toggle-tourn-overlay-draw" class="btn-warning">⚽ Alternar Overlay Artilharia / Mata-Mata</button>
+                        </div>
                     </div>
                 </div>
 
@@ -918,7 +920,6 @@
                 </div>
             </div>
 
-            <!-- PAINEL DE SORTEIO ANALÓGICO (MARCAÇÃO MANUAL) -->
             <div class="card" id="analog-draw-card" style="border-color: var(--alerta);">
                 <h3 style="color: var(--alerta);">🎱 Sorteio Analógico (Marcar Grupo de Cada Time)</h3>
                 <p style="color: var(--texto-mutado); font-size: 13px; margin-top: 0;">
@@ -1124,6 +1125,7 @@
         let tournamentsData = {};
         let teamsData = {};
         let playersData = {};
+        let currentTournamentOverlayView = "scorers";
 
         const defaultState = {
             tournamentId: "",
@@ -1361,7 +1363,62 @@
             ).join("");
         }
 
+        function updateTournamentOverlayButtonLabels() {
+            const labelText = currentTournamentOverlayView === "bracket"
+                ? "🏆 Overlay: Mata-Mata (Alternar)"
+                : "⚽ Overlay: Artilharia (Alternar)";
+            ['btn-toggle-tourn-overlay-standings', 'btn-toggle-tourn-overlay-draw'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = labelText;
+            });
+        }
+
+        function toggleTournamentOverlayFromSource(sourceSelectId) {
+            const tid = document.getElementById(sourceSelectId)?.value;
+            if (!tid || !tournamentsData[tid]) return alert("Selecione um campeonato.");
+
+            const currentActive = Boolean(tournamentsData[tid].showTournamentOverlay);
+            let nextActive = currentActive;
+            let nextView = currentTournamentOverlayView;
+
+            if (!currentActive) {
+                nextActive = true;
+                nextView = "scorers";
+            } else if (currentTournamentOverlayView === "scorers") {
+                nextActive = true;
+                nextView = "bracket";
+            } else {
+                nextActive = false;
+                nextView = "scorers";
+            }
+
+            currentTournamentOverlayView = nextView;
+            updateTournamentOverlayButtonLabels();
+
+            set(ref(db, 'activeTournamentOverlayId'), tid);
+            set(ref(db, 'tournamentOverlayView'), nextView);
+            update(ref(db, `tournaments/${tid}`), {
+                showTournamentOverlay: nextActive,
+                tournamentOverlayView: nextView
+            });
+        }
+
+        document.getElementById('btn-toggle-tourn-overlay-standings')?.addEventListener('click', () => {
+            toggleTournamentOverlayFromSource('standings-tournament-select');
+        });
+
+        document.getElementById('btn-toggle-tourn-overlay-draw')?.addEventListener('click', () => {
+            toggleTournamentOverlayFromSource('draw-tournament-select');
+        });
+
         function initListeners() {
+            onValue(ref(db, 'tournamentOverlayView'), (snap) => {
+                if (snap.val()) {
+                    currentTournamentOverlayView = snap.val();
+                    updateTournamentOverlayButtonLabels();
+                }
+            });
+
             onValue(ref(db, 'matches'), (snap) => {
                 matchesData = snap.val() || {};
                 const selectEl = document.getElementById('match-id-select');
@@ -1382,6 +1439,7 @@
                 refreshTournamentSelects();
                 renderDrawBoard();
                 renderStandingsBoard();
+                updateTournamentOverlayButtonLabels();
             });
 
             onValue(ref(db, 'teams'), (snap) => {
