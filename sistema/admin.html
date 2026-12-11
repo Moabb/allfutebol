@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AllFutebol • Organizador de Campeonatos</title>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
 
@@ -61,6 +62,22 @@
             background: var(--primary);
             color: #fff;
             border-color: #93c5fd;
+        }
+
+        /* Campo isca invisível para bots */
+        .hp-trap {
+            position: absolute;
+            left: -9999px;
+            opacity: 0;
+            pointer-events: none;
+            height: 0;
+            overflow: hidden;
+        }
+
+        #turnstile-box {
+            margin: 12px 0;
+            display: flex;
+            justify-content: center;
         }
 
         #app-shell { display: none; max-width: 1420px; margin: 0 auto; }
@@ -180,6 +197,12 @@
             <button type="button" class="auth-mode-btn" id="mode-signup">Criar Conta</button>
         </div>
 
+        <!-- Isca oculta para robôs -->
+        <div class="hp-trap" aria-hidden="true">
+            <label for="org-website">Website</label>
+            <input type="text" id="org-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
         <div class="field" style="text-align: left;">
             <label>E-mail do Organizador</label>
             <input type="email" id="org-email" placeholder="organizador@dominio.com">
@@ -193,8 +216,16 @@
             <input type="password" id="org-pass-confirm" placeholder="Repita a senha">
         </div>
 
+        <!-- Widget Cloudflare Turnstile (aparece no Criar Conta se TURNSTILE_SITE_KEY estiver preenchida) -->
+        <div id="turnstile-box" style="display: none;"></div>
+
         <button id="btn-org-login" class="btn-success" style="width: 100%; justify-content: center;">Entrar</button>
+        <button id="btn-resend-verif" type="button" class="btn-warning" style="width: 100%; justify-content: center; margin-top: 8px; display: none;">
+            📩 Reenviar E-mail de Confirmação
+        </button>
+
         <p id="org-login-err" style="color: var(--danger); font-size: 13px; margin-top: 10px; display: none;"></p>
+        <p id="org-login-ok" style="color: var(--success); font-size: 13px; margin-top: 10px; display: none;"></p>
         <p style="color: var(--muted); font-size: 11px; margin-top: 14px; line-height: 1.4;">
             Conta exclusiva para gestão pública de campeonatos (sem acesso à transmissão/OBS).
         </p>
@@ -470,7 +501,13 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getDatabase, ref, update, onValue, push, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
-        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+        import {
+            getAuth,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            sendEmailVerification,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
         import {
             buildGroups,
             generateRoundRobinMatches,
@@ -479,6 +516,9 @@
             generateOlympicCrossover
         } from "./tournamentEngine.js";
         import { applyMatchResultToFixtures } from "./standingsEngine.js";
+
+        // Cole aqui sua Site Key gratuita do Cloudflare Turnstile (https://dash.cloudflare.com -> Turnstile)
+        const TURNSTILE_SITE_KEY = "0x4AAAAAAGqv-m6nNK0txuzR";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCTdtN8si_PiDnUtM2kDPuVaBkSF4iZa9Y",
@@ -499,6 +539,10 @@
         let playersData = {};
         let authMode = "signin";
         let syncStarted = false;
+        let formOpenedAt = Date.now();
+        let turnstileToken = "";
+        let turnstileWidgetId = null;
+        let unverifiedUserPending = null;
 
         document.querySelectorAll(".tab-btn").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -509,14 +553,35 @@
             });
         });
 
+        function renderTurnstileIfNeeded() {
+            const box = document.getElementById("turnstile-box");
+            if (!TURNSTILE_SITE_KEY || authMode !== "signup") {
+                box.style.display = "none";
+                return;
+            }
+            box.style.display = "flex";
+            if (window.turnstile && turnstileWidgetId === null) {
+                turnstileWidgetId = window.turnstile.render("#turnstile-box", {
+                    sitekey: TURNSTILE_SITE_KEY,
+                    theme: "dark",
+                    callback: (token) => { turnstileToken = token; },
+                    "expired-callback": () => { turnstileToken = ""; }
+                });
+            }
+        }
+
         function setAuthMode(mode) {
             authMode = mode;
+            formOpenedAt = Date.now();
             const isSignup = mode === "signup";
             document.getElementById("mode-signin").classList.toggle("active", !isSignup);
             document.getElementById("mode-signup").classList.toggle("active", isSignup);
             document.getElementById("signup-confirm-field").style.display = isSignup ? "flex" : "none";
             document.getElementById("btn-org-login").textContent = isSignup ? "Criar Conta de Organizador" : "Entrar";
             document.getElementById("org-login-err").style.display = "none";
+            document.getElementById("org-login-ok").style.display = "none";
+            document.getElementById("btn-resend-verif").style.display = "none";
+            renderTurnstileIfNeeded();
         }
 
         document.getElementById("mode-signin").addEventListener("click", () => setAuthMode("signin"));
@@ -532,12 +597,38 @@
             }
         }
 
+        document.getElementById("btn-resend-verif").addEventListener("click", async () => {
+            if (!unverifiedUserPending) return;
+            const okEl = document.getElementById("org-login-ok");
+            const errEl = document.getElementById("org-login-err");
+            try {
+                await sendEmailVerification(unverifiedUserPending);
+                errEl.style.display = "none";
+                okEl.textContent = "Novo e-mail de confirmação enviado! Verifique sua caixa de entrada e spam.";
+                okEl.style.display = "block";
+            } catch {
+                errEl.textContent = "Aguarde alguns instantes antes de reenviar o e-mail.";
+                errEl.style.display = "block";
+            }
+        });
+
         document.getElementById("btn-org-login").addEventListener("click", async () => {
             const email = document.getElementById("org-email").value.trim();
             const pass = document.getElementById("org-pass").value;
             const confirmPass = document.getElementById("org-pass-confirm").value;
+            const honeypotVal = document.getElementById("org-website").value.trim();
             const err = document.getElementById("org-login-err");
+            const ok = document.getElementById("org-login-ok");
             err.style.display = "none";
+            ok.style.display = "none";
+            document.getElementById("btn-resend-verif").style.display = "none";
+
+            // Bloqueia bots que preenchem campos ocultos ou submetem instantaneamente
+            if (honeypotVal !== "" || (Date.now() - formOpenedAt) < 1500) {
+                err.textContent = "Validação de segurança falhou. Tente novamente.";
+                err.style.display = "block";
+                return;
+            }
 
             if (!email || !pass) {
                 err.textContent = "Informe e-mail e senha.";
@@ -556,6 +647,11 @@
                     err.style.display = "block";
                     return;
                 }
+                if (TURNSTILE_SITE_KEY && !turnstileToken) {
+                    err.textContent = "Complete a verificação humana antes de criar a conta.";
+                    err.style.display = "block";
+                    return;
+                }
                 try {
                     const cred = await createUserWithEmailAndPassword(auth, email, pass);
                     await update(ref(db, `users/${cred.user.uid}`), {
@@ -564,7 +660,17 @@
                         canBroadcast: false,
                         createdAt: Date.now()
                     });
-                    enterOrganizerApp(cred.user);
+                    await sendEmailVerification(cred.user);
+                    await signOut(auth);
+
+                    if (window.turnstile && turnstileWidgetId !== null) {
+                        window.turnstile.reset(turnstileWidgetId);
+                        turnstileToken = "";
+                    }
+
+                    setAuthMode("signin");
+                    ok.textContent = "Conta criada! Enviamos um link de confirmação para o seu e-mail. Confirme antes de entrar.";
+                    ok.style.display = "block";
                 } catch (e) {
                     err.textContent = e.code === "auth/email-already-in-use"
                         ? "Este e-mail já possui conta. Use a aba 'Entrar na Conta'."
@@ -575,7 +681,17 @@
             }
 
             signInWithEmailAndPassword(auth, email, pass)
-                .then((cred) => enterOrganizerApp(cred.user))
+                .then(async (cred) => {
+                    if (!cred.user.emailVerified && cred.user.email !== "moabbcel@gmail.com") {
+                        unverifiedUserPending = cred.user;
+                        err.textContent = "E-mail ainda não confirmado. Clique no link enviado para sua caixa de entrada.";
+                        err.style.display = "block";
+                        document.getElementById("btn-resend-verif").style.display = "inline-flex";
+                        await signOut(auth);
+                        return;
+                    }
+                    enterOrganizerApp(cred.user);
+                })
                 .catch(() => {
                     err.textContent = "Falha no login. Verifique e-mail e senha.";
                     err.style.display = "block";
