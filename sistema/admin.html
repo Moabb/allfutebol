@@ -64,7 +64,6 @@
             border-color: #93c5fd;
         }
 
-        /* Campo isca invisível para bots */
         .hp-trap {
             position: absolute;
             left: -9999px;
@@ -186,26 +185,7 @@
         }
 
         .score-in { width: 54px; text-align: center; padding: 5px; font-weight: 800; }
-        .owner-badge {
-            display: inline-block;
-            font-size: 11px;
-            padding: 2px 7px;
-            border-radius: 999px;
-            background: rgba(16, 185, 129, 0.16);
-            color: var(--success);
-            font-weight: 700;
-            margin-left: 6px;
-        }
-        .other-badge {
-            display: inline-block;
-            font-size: 11px;
-            padding: 2px 7px;
-            border-radius: 999px;
-            background: rgba(148, 163, 184, 0.16);
-            color: var(--muted);
-            font-weight: 700;
-            margin-left: 6px;
-        }
+        .hint { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
     </style>
 </head>
 <body>
@@ -217,7 +197,6 @@
             <button type="button" class="auth-mode-btn" id="mode-signup">Criar Conta</button>
         </div>
 
-        <!-- Isca oculta para robôs -->
         <div class="hp-trap" aria-hidden="true">
             <label for="org-website">Website</label>
             <input type="text" id="org-website" name="website" tabindex="-1" autocomplete="off">
@@ -236,7 +215,6 @@
             <input type="password" id="org-pass-confirm" placeholder="Repita a senha">
         </div>
 
-        <!-- Widget Cloudflare Turnstile (aparece no Criar Conta se TURNSTILE_SITE_KEY estiver preenchida) -->
         <div id="turnstile-box" style="display: none;"></div>
 
         <button id="btn-org-login" class="btn-success" style="width: 100%; justify-content: center;">Entrar</button>
@@ -321,7 +299,7 @@
             </div>
 
             <div class="card">
-                <h3>Campeonatos Cadastrados</h3>
+                <h3>Meus Campeonatos</h3>
                 <table>
                     <thead>
                         <tr>
@@ -341,10 +319,11 @@
         <div id="p-teams" class="panel">
             <div class="card">
                 <h3>Cadastrar / Editar Time</h3>
+                <p class="hint">Seus times ficam salvos na sua conta e podem ser vinculados/reaproveitados em qualquer campeonato seu.</p>
                 <input type="hidden" id="tm-id">
                 <div class="grid">
                     <div class="field">
-                        <label>Campeonato (apenas seus campeonatos)</label>
+                        <label>Campeonato Ativo do Time</label>
                         <select id="tm-tourn"></select>
                     </div>
                     <div class="field">
@@ -387,13 +366,13 @@
             </div>
 
             <div class="card">
-                <h3>Times Cadastrados</h3>
+                <h3>Meus Times Cadastrados</h3>
                 <table>
                     <thead>
                         <tr>
                             <th>Escudo</th>
                             <th>Time</th>
-                            <th>Campeonato</th>
+                            <th>Campeonato Atual</th>
                             <th>Pote</th>
                             <th>Ações</th>
                         </tr>
@@ -407,6 +386,7 @@
         <div id="p-players" class="panel">
             <div class="card">
                 <h3>Cadastrar / Editar Jogador</h3>
+                <p class="hint">Seus jogadores ficam salvos na sua conta para reaproveitamento nos seus times em diferentes campeonatos.</p>
                 <input type="hidden" id="pl-id">
                 <div class="grid">
                     <div class="field">
@@ -440,7 +420,7 @@
             </div>
 
             <div class="card">
-                <h3>Elenco Cadastrado</h3>
+                <h3>Meus Jogadores Cadastrados</h3>
                 <table>
                     <thead>
                         <tr>
@@ -464,7 +444,7 @@
                 <h3>Sorteio de Grupos, Confrontos e Avanço de Fase</h3>
                 <div class="grid">
                     <div class="field">
-                        <label>Campeonato (apenas seus campeonatos)</label>
+                        <label>Campeonato</label>
                         <select id="dr-tourn"></select>
                     </div>
                     <div class="field">
@@ -564,11 +544,15 @@
         let turnstileWidgetId = null;
         let unverifiedUserPending = null;
 
-        function canManageTournament(t) {
+        function isSuperAdmin() {
+            return (auth.currentUser?.email || "").toLowerCase() === "moabbcel@gmail.com";
+        }
+
+        function isMine(record) {
             const user = auth.currentUser;
-            if (!user || !t) return false;
-            if ((user.email || "").toLowerCase() === "moabbcel@gmail.com") return true;
-            return Boolean(t.ownerUid && t.ownerUid === user.uid);
+            if (!user || !record) return false;
+            if (isSuperAdmin()) return true;
+            return Boolean(record.ownerUid && record.ownerUid === user.uid);
         }
 
         function assertTournamentOwner(tid) {
@@ -577,7 +561,7 @@
                 alert("Campeonato não encontrado.");
                 return false;
             }
-            if (!canManageTournament(t)) {
+            if (!isMine(t)) {
                 alert("Acesso negado: você só pode alterar campeonatos criados pela sua conta.");
                 return false;
             }
@@ -630,7 +614,7 @@
         function enterOrganizerApp(user) {
             document.getElementById("login-box").style.display = "none";
             document.getElementById("app-shell").style.display = "block";
-            document.getElementById("org-user-label").textContent = `Organizador: ${user.email || user.uid} • Você gerencia apenas os seus campeonatos`;
+            document.getElementById("org-user-label").textContent = `Organizador: ${user.email || user.uid} • Exibindo apenas seus cadastros`;
             if (!syncStarted) {
                 syncStarted = true;
                 startSync();
@@ -721,7 +705,7 @@
 
             signInWithEmailAndPassword(auth, email, pass)
                 .then(async (cred) => {
-                    if (!cred.user.emailVerified && cred.user.email !== "moabbcel@gmail.com") {
+                    if (!cred.user.emailVerified && (cred.user.email || "").toLowerCase() !== "moabbcel@gmail.com") {
                         unverifiedUserPending = cred.user;
                         err.textContent = "E-mail ainda não confirmado. Clique no link enviado para sua caixa de entrada.";
                         err.style.display = "block";
@@ -769,34 +753,33 @@
         }
 
         function syncSelects() {
-            const managedEntries = Object.entries(tournamentsData).filter(([, t]) => canManageTournament(t));
+            const myTourns = Object.entries(tournamentsData).filter(([, t]) => isMine(t));
 
             const tmSel = document.getElementById("tm-tourn");
             const prevTm = tmSel.value;
-            tmSel.innerHTML = `<option value="">Sem vínculo</option>`;
-            managedEntries.forEach(([tid, t]) => {
+            tmSel.innerHTML = `<option value="">Sem vínculo (reaproveitável)</option>`;
+            myTourns.forEach(([tid, t]) => {
                 tmSel.options.add(new Option(`${t.name} (${t.season || "2026"})`, tid));
             });
-            if (prevTm && managedEntries.some(([tid]) => tid === prevTm)) tmSel.value = prevTm;
+            if (prevTm && myTourns.some(([tid]) => tid === prevTm)) tmSel.value = prevTm;
 
             const drSel = document.getElementById("dr-tourn");
             const prevDr = drSel.value;
-            drSel.innerHTML = managedEntries.length ? "" : `<option value="">Nenhum campeonato seu cadastrado</option>`;
-            managedEntries.forEach(([tid, t]) => {
+            drSel.innerHTML = myTourns.length ? "" : `<option value="">Nenhum campeonato seu cadastrado</option>`;
+            myTourns.forEach(([tid, t]) => {
                 drSel.options.add(new Option(`${t.name} (${t.season || "2026"})`, tid));
             });
-            if (prevDr && managedEntries.some(([tid]) => tid === prevDr)) drSel.value = prevDr;
+            if (prevDr && myTourns.some(([tid]) => tid === prevDr)) drSel.value = prevDr;
 
             const plSel = document.getElementById("pl-team");
             const prevPl = plSel.value;
-            plSel.innerHTML = `<option value="">Selecione...</option>`;
-            Object.entries(teamsData).forEach(([tmId, tm]) => {
-                const linkedTourn = tm.tournamentId ? tournamentsData[tm.tournamentId] : null;
-                if (!tm.tournamentId || (linkedTourn && canManageTournament(linkedTourn))) {
+            plSel.innerHTML = `<option value="">Selecione um time seu...</option>`;
+            Object.entries(teamsData)
+                .filter(([, tm]) => isMine(tm))
+                .forEach(([tmId, tm]) => {
                     plSel.options.add(new Option(tm.name, tmId));
-                }
-            });
-            if (prevPl && teamsData[prevPl]) plSel.value = prevPl;
+                });
+            if (prevPl && teamsData[prevPl] && isMine(teamsData[prevPl])) plSel.value = prevPl;
         }
 
         document.getElementById("btn-save-t").addEventListener("click", () => {
@@ -833,36 +816,24 @@
 
         function renderTourns() {
             const tb = document.getElementById("t-tbody");
-            const entries = Object.entries(tournamentsData);
-            if (!entries.length) {
-                tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Nenhum campeonato cadastrado ainda.</td></tr>`;
+            const mine = Object.entries(tournamentsData).filter(([, t]) => isMine(t));
+            if (!mine.length) {
+                tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Você ainda não cadastrou nenhum campeonato.</td></tr>`;
                 return;
             }
-            tb.innerHTML = entries.map(([id, t]) => {
-                const isMine = canManageTournament(t);
-                const badge = isMine
-                    ? `<span class="owner-badge">Seu campeonato</span>`
-                    : `<span class="other-badge">Outro organizador</span>`;
-                const actionButtons = isMine
-                    ? `
+            tb.innerHTML = mine.map(([id, t]) => `
+                <tr>
+                    <td><strong>${t.name}</strong></td>
+                    <td>${t.season || "2026"}</td>
+                    <td>${t.format}</td>
+                    <td>${t.legMode === "double" ? "Ida e Volta" : "Jogo Único"}</td>
+                    <td class="actions">
+                        <a href="./index.html?tournamentId=${id}" target="_blank" class="btn btn-sm btn-muted">🌐 Público</a>
                         <button class="btn-sm btn-warning" onclick="editT('${id}')">Editar</button>
                         <button class="btn-sm btn-danger" onclick="deleteTournament('${id}')">Excluir</button>
-                    `
-                    : `<span style="color:var(--muted); font-size:12px;">Somente leitura</span>`;
-
-                return `
-                    <tr>
-                        <td><strong>${t.name}</strong>${badge}</td>
-                        <td>${t.season || "2026"}</td>
-                        <td>${t.format}</td>
-                        <td>${t.legMode === "double" ? "Ida e Volta" : "Jogo Único"}</td>
-                        <td class="actions">
-                            <a href="./index.html?tournamentId=${id}" target="_blank" class="btn btn-sm btn-muted">🌐 Público</a>
-                            ${actionButtons}
-                        </td>
-                    </tr>
-                `;
-            }).join("");
+                    </td>
+                </tr>
+            `).join("");
         }
 
         window.editT = (id) => {
@@ -887,10 +858,17 @@
         document.getElementById("btn-save-tm").addEventListener("click", () => {
             const name = document.getElementById("tm-name").value.trim();
             if (!name) return alert("Informe o nome do time.");
+            const currentUser = auth.currentUser;
+            if (!currentUser) return alert("Faça login novamente.");
+
             const tournId = document.getElementById("tm-tourn").value;
             if (tournId && !assertTournamentOwner(tournId)) return;
 
             const id = document.getElementById("tm-id").value;
+            if (id && !isMine(teamsData[id])) {
+                return alert("Você só pode editar times cadastrados por você.");
+            }
+
             const payload = {
                 tournamentId: tournId,
                 name,
@@ -899,7 +877,8 @@
                 pot: parseInt(document.getElementById("tm-pot").value, 10) || 0,
                 coach: document.getElementById("tm-coach").value.trim(),
                 color1: document.getElementById("tm-c1").value,
-                color2: document.getElementById("tm-c2").value
+                color2: document.getElementById("tm-c2").value,
+                ownerUid: (id ? teamsData[id]?.ownerUid : null) || currentUser.uid
             };
             if (id) update(ref(db, `teams/${id}`), payload);
             else push(ref(db, "teams"), payload);
@@ -914,25 +893,42 @@
             document.getElementById("tm-name").value = "";
         });
 
+        window.relinkTeamTournament = (tmId, newTid) => {
+            if (!isMine(teamsData[tmId])) return;
+            if (newTid && !assertTournamentOwner(newTid)) return;
+            update(ref(db, `teams/${tmId}`), { tournamentId: newTid });
+        };
+
         function renderTeams() {
             const tb = document.getElementById("tm-tbody");
-            tb.innerHTML = Object.entries(teamsData).map(([id, tm]) => {
-                const linkedTourn = tm.tournamentId ? tournamentsData[tm.tournamentId] : null;
-                const canEdit = !tm.tournamentId || canManageTournament(linkedTourn);
-                const actions = canEdit
-                    ? `
-                        <button class="btn-sm btn-warning" onclick="editTm('${id}')">Editar</button>
-                        <button class="btn-sm btn-danger" onclick="delItem('teams','${id}')">Excluir</button>
-                    `
-                    : `<span style="color:var(--muted); font-size:12px;">Bloqueado</span>`;
+            const myTeams = Object.entries(teamsData).filter(([, tm]) => isMine(tm));
+            const myTourns = Object.entries(tournamentsData).filter(([, t]) => isMine(t));
+
+            if (!myTeams.length) {
+                tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Você ainda não cadastrou nenhum time.</td></tr>`;
+                return;
+            }
+
+            tb.innerHTML = myTeams.map(([id, tm]) => {
+                const optionsHtml = [
+                    `<option value="" ${!tm.tournamentId ? "selected" : ""}>Sem vínculo</option>`,
+                    ...myTourns.map(([tid, t]) => `<option value="${tid}" ${tm.tournamentId === tid ? "selected" : ""}>${t.name}</option>`)
+                ].join("");
 
                 return `
                     <tr>
                         <td>${tm.logoUrl ? `<img src="${tm.logoUrl}" class="crest" alt="">` : "-"}</td>
                         <td><strong>${tm.name}</strong></td>
-                        <td>${linkedTourn?.name || "-"}</td>
+                        <td>
+                            <select onchange="relinkTeamTournament('${id}', this.value)" style="padding:5px 8px; font-size:12px;">
+                                ${optionsHtml}
+                            </select>
+                        </td>
                         <td>${tm.pot ? `Pote ${tm.pot}` : "-"}</td>
-                        <td class="actions">${actions}</td>
+                        <td class="actions">
+                            <button class="btn-sm btn-warning" onclick="editTm('${id}')">Editar</button>
+                            <button class="btn-sm btn-danger" onclick="delItem('teams','${id}')">Excluir</button>
+                        </td>
                     </tr>
                 `;
             }).join("");
@@ -940,11 +936,7 @@
 
         window.editTm = (id) => {
             const tm = teamsData[id];
-            if (!tm) return;
-            const linkedTourn = tm.tournamentId ? tournamentsData[tm.tournamentId] : null;
-            if (tm.tournamentId && !canManageTournament(linkedTourn)) {
-                return alert("Você não tem permissão para editar times de campeonato de outro organizador.");
-            }
+            if (!tm || !isMine(tm)) return alert("Você só pode editar seus próprios times.");
             document.getElementById("tm-id").value = id;
             document.getElementById("tm-tourn").value = tm.tournamentId || "";
             document.getElementById("tm-name").value = tm.name || "";
@@ -959,21 +951,28 @@
         document.getElementById("btn-save-pl").addEventListener("click", () => {
             const name = document.getElementById("pl-name").value.trim();
             const teamId = document.getElementById("pl-team").value;
-            if (!name || !teamId) return alert("Selecione o time e informe o nome do jogador.");
+            if (!name || !teamId) return alert("Selecione um time seu e informe o nome do jogador.");
+            const currentUser = auth.currentUser;
+            if (!currentUser) return alert("Faça login novamente.");
+
             const tm = teamsData[teamId];
-            const linkedTourn = tm?.tournamentId ? tournamentsData[tm.tournamentId] : null;
-            if (tm?.tournamentId && !canManageTournament(linkedTourn)) {
-                return alert("Você não pode adicionar jogadores a um time de campeonato de outro organizador.");
+            if (!tm || !isMine(tm)) {
+                return alert("Selecione um time cadastrado pela sua conta.");
             }
 
             const id = document.getElementById("pl-id").value;
+            if (id && !isMine(playersData[id])) {
+                return alert("Você só pode editar jogadores cadastrados por você.");
+            }
+
             const existingStats = id && playersData[id]?.stats ? playersData[id].stats : { games: 0, goals: 0, assists: 0, yellowCards: 0, redCards: 0, fouls: 0 };
             const payload = {
                 teamId,
                 number: parseInt(document.getElementById("pl-num").value, 10) || 0,
                 name,
                 position: document.getElementById("pl-pos").value,
-                stats: existingStats
+                stats: existingStats,
+                ownerUid: (id ? playersData[id]?.ownerUid : null) || currentUser.uid
             };
             if (id) update(ref(db, `players/${id}`), payload);
             else push(ref(db, "players"), payload);
@@ -989,17 +988,15 @@
 
         function renderPlayers() {
             const tb = document.getElementById("pl-tbody");
-            tb.innerHTML = Object.entries(playersData).map(([id, p]) => {
-                const tm = p.teamId ? teamsData[p.teamId] : null;
-                const linkedTourn = tm?.tournamentId ? tournamentsData[tm.tournamentId] : null;
-                const canEdit = !tm?.tournamentId || canManageTournament(linkedTourn);
-                const actions = canEdit
-                    ? `
-                        <button class="btn-sm btn-warning" onclick="editPl('${id}')">Editar</button>
-                        <button class="btn-sm btn-danger" onclick="delItem('players','${id}')">Excluir</button>
-                    `
-                    : `<span style="color:var(--muted); font-size:12px;">Bloqueado</span>`;
+            const myPlayers = Object.entries(playersData).filter(([, p]) => isMine(p));
 
+            if (!myPlayers.length) {
+                tb.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">Você ainda não cadastrou nenhum jogador.</td></tr>`;
+                return;
+            }
+
+            tb.innerHTML = myPlayers.map(([id, p]) => {
+                const tm = p.teamId ? teamsData[p.teamId] : null;
                 return `
                     <tr>
                         <td>${p.number || 0}</td>
@@ -1008,7 +1005,10 @@
                         <td>${p.position || "-"}</td>
                         <td>${p.stats?.goals || 0}</td>
                         <td>${p.stats?.assists || 0}</td>
-                        <td class="actions">${actions}</td>
+                        <td class="actions">
+                            <button class="btn-sm btn-warning" onclick="editPl('${id}')">Editar</button>
+                            <button class="btn-sm btn-danger" onclick="delItem('players','${id}')">Excluir</button>
+                        </td>
                     </tr>
                 `;
             }).join("");
@@ -1016,12 +1016,7 @@
 
         window.editPl = (id) => {
             const p = playersData[id];
-            if (!p) return;
-            const tm = p.teamId ? teamsData[p.teamId] : null;
-            const linkedTourn = tm?.tournamentId ? tournamentsData[tm.tournamentId] : null;
-            if (tm?.tournamentId && !canManageTournament(linkedTourn)) {
-                return alert("Você não tem permissão para editar jogadores de campeonato de outro organizador.");
-            }
+            if (!p || !isMine(p)) return alert("Você só pode editar seus próprios jogadores.");
             document.getElementById("pl-id").value = id;
             document.getElementById("pl-team").value = p.teamId || "";
             document.getElementById("pl-num").value = p.number || "";
@@ -1030,13 +1025,17 @@
         };
 
         window.delItem = (path, id) => {
+            const record = path === "teams" ? teamsData[id] : playersData[id];
+            if (!record || !isMine(record)) return alert("Você só pode excluir seus próprios registros.");
             if (confirm("Excluir registro?")) remove(ref(db, `${path}/${id}`));
         };
 
         document.getElementById("dr-tourn").addEventListener("change", renderDraw);
 
         function getTTeams(tid) {
-            return Object.entries(teamsData).filter(([, tm]) => tm.tournamentId === tid).map(([id, tm]) => ({ id, ...tm }));
+            return Object.entries(teamsData)
+                .filter(([, tm]) => tm.tournamentId === tid && isMine(tm))
+                .map(([id, tm]) => ({ id, ...tm }));
         }
 
         document.getElementById("btn-dr-groups").addEventListener("click", () => {
@@ -1117,7 +1116,7 @@
             const tid = document.getElementById("dr-tourn").value;
             const gWrap = document.getElementById("dr-groups-view");
             const tb = document.getElementById("dr-tbody");
-            if (!tid || !tournamentsData[tid] || !canManageTournament(tournamentsData[tid])) {
+            if (!tid || !tournamentsData[tid] || !isMine(tournamentsData[tid])) {
                 gWrap.innerHTML = "";
                 tb.innerHTML = "";
                 return;
