@@ -373,6 +373,22 @@
         let matchesData = {};
         let selectedTournamentId = new URLSearchParams(window.location.search).get("tournamentId") || "";
         let searchTerm = "";
+        let renderTimer = null;
+
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function safeUrl(url) {
+            const raw = String(url ?? "").trim();
+            if (!raw) return "";
+            return /^https?:\/\//i.test(raw) ? escapeHtml(raw) : "";
+        }
 
         document.querySelectorAll(".sub-tab").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -394,10 +410,12 @@
         });
 
         function crestEl(url, label) {
-            if (url) {
-                return `<img src="${url}" class="crest" alt="" onerror="this.style.display='none'">`;
+            const cleanUrl = safeUrl(url);
+            if (cleanUrl) {
+                return `<img src="${cleanUrl}" class="crest" alt="" onerror="this.style.display='none'">`;
             }
-            return `<span class="crest-ph">${(label || "FC").slice(0, 3).toUpperCase()}</span>`;
+            const initials = escapeHtml((label || "FC").slice(0, 3).toUpperCase());
+            return `<span class="crest-ph">${initials}</span>`;
         }
 
         function formatLabel(fmt) {
@@ -421,7 +439,7 @@
             const body = filtered.map((r, i) => `
                 <tr>
                     <td><strong>${i + 1}º</strong></td>
-                    <td><div class="team-cell">${crestEl(r.logoUrl, r.name)}<span>${r.name}</span></div></td>
+                    <td><div class="team-cell">${crestEl(r.logoUrl, r.name)}<span>${escapeHtml(r.name)}</span></div></td>
                     <td><strong>${r.pts}</strong></td>
                     <td>${r.p}</td>
                     <td>${r.w}</td>
@@ -454,13 +472,49 @@
             `;
         }
 
-        function renderPublicPortal() {
+        function scheduleRender() {
+            if (renderTimer) clearTimeout(renderTimer);
+            renderTimer = setTimeout(() => {
+                renderTimer = null;
+                renderPublicPortal();
+            }, 120);
+        }
+
+        function syncTournamentSelect() {
             const sel = document.getElementById("public-tourn-select");
             const entries = Object.entries(tournamentsData);
 
-            sel.innerHTML = "";
             if (!entries.length) {
+                sel.innerHTML = "";
                 sel.options.add(new Option("Nenhum campeonato cadastrado", ""));
+                selectedTournamentId = "";
+                return;
+            }
+
+            const currentOptionKeys = Array.from(sel.options).map(o => `${o.value}:${o.text}`);
+            const nextOptionKeys = entries.map(([id, t]) => `${id}:${t.name} (${t.season || "2026"})`);
+
+            if (
+                currentOptionKeys.length !== nextOptionKeys.length ||
+                currentOptionKeys.some((k, idx) => k !== nextOptionKeys[idx])
+            ) {
+                sel.innerHTML = "";
+                entries.forEach(([id, t]) => {
+                    sel.options.add(new Option(`${t.name} (${t.season || "2026"})`, id));
+                });
+            }
+
+            if (!selectedTournamentId || !tournamentsData[selectedTournamentId]) {
+                selectedTournamentId = entries[0][0];
+            }
+            sel.value = selectedTournamentId;
+        }
+
+        function renderPublicPortal() {
+            syncTournamentSelect();
+            const entries = Object.entries(tournamentsData);
+
+            if (!entries.length || !selectedTournamentId || !tournamentsData[selectedTournamentId]) {
                 document.getElementById("public-tourn-title").textContent = "Nenhum campeonato disponível";
                 document.getElementById("public-tourn-badges").innerHTML = "";
                 document.getElementById("public-standings-wrap").innerHTML = `<div class="card"><div class="empty">Aguardando cadastro de campeonatos pelo organizador.</div></div>`;
@@ -470,20 +524,11 @@
                 return;
             }
 
-            entries.forEach(([id, t]) => {
-                sel.options.add(new Option(`${t.name} (${t.season || "2026"})`, id));
-            });
-
-            if (!selectedTournamentId || !tournamentsData[selectedTournamentId]) {
-                selectedTournamentId = entries[0][0];
-            }
-            sel.value = selectedTournamentId;
-
             const tObj = tournamentsData[selectedTournamentId];
             document.getElementById("public-tourn-title").textContent = tObj.name;
             document.getElementById("public-tourn-badges").innerHTML = `
-                <span class="badge">Temporada ${tObj.season || "2026"}</span>
-                <span class="badge">${formatLabel(tObj.format)}</span>
+                <span class="badge">Temporada ${escapeHtml(tObj.season || "2026")}</span>
+                <span class="badge">${escapeHtml(formatLabel(tObj.format))}</span>
                 <span class="badge">${tObj.legMode === "double" ? "Ida e Volta" : "Jogo Único"}</span>
             `;
 
@@ -495,7 +540,7 @@
             if (tObj.format === "misto" && groupKeys.length) {
                 standWrap.innerHTML = `<div class="grid-2">${groupKeys.map(gk => `
                     <div class="card">
-                        <h3>Grupo ${gk}</h3>
+                        <h3>Grupo ${escapeHtml(gk)}</h3>
                         ${renderStandingsTable(byGroup[gk])}
                     </div>
                 `).join("")}</div>`;
@@ -538,22 +583,22 @@
                         return `
                             <div class="fixture-item">
                                 <div class="fixture-meta">
-                                    <span>${fx.legLabel || stage}</span>
-                                    <span class="fixture-winner">${winTag}</span>
+                                    <span>${escapeHtml(fx.legLabel || stage)}</span>
+                                    <span class="fixture-winner">${escapeHtml(winTag)}</span>
                                 </div>
                                 <div class="fixture-row ${hWin ? "is-winner" : ""}">
-                                    <div class="team-cell">${crestEl(hLogo, fx.homeName)}<span>${fx.homeName}</span></div>
-                                    <span class="score-pill">${hasRes ? hs : "-"}</span>
+                                    <div class="team-cell">${crestEl(hLogo, fx.homeName)}<span>${escapeHtml(fx.homeName)}</span></div>
+                                    <span class="score-pill">${hasRes ? escapeHtml(hs) : "-"}</span>
                                 </div>
                                 <div class="fixture-row ${aWin ? "is-winner" : ""}">
-                                    <div class="team-cell">${crestEl(aLogo, fx.awayName)}<span>${fx.awayName}</span></div>
-                                    <span class="score-pill">${hasRes ? as : "-"}</span>
+                                    <div class="team-cell">${crestEl(aLogo, fx.awayName)}<span>${escapeHtml(fx.awayName)}</span></div>
+                                    <span class="score-pill">${hasRes ? escapeHtml(as) : "-"}</span>
                                 </div>
                             </div>
                         `;
                     }).join("");
 
-                    return `<div class="card"><h3>${stage}</h3>${itemsHtml}</div>`;
+                    return `<div class="card"><h3>${escapeHtml(stage)}</h3>${itemsHtml}</div>`;
                 }).join("");
             }
 
@@ -572,10 +617,10 @@
                 ? scorers.map((p, i) => `
                     <tr>
                         <td><strong>${i + 1}º</strong></td>
-                        <td><strong>${p.name}</strong></td>
-                        <td>${p.teamName}</td>
-                        <td><strong style="color: var(--success);">${p.goals || 0}</strong></td>
-                        <td>${p.assists || 0}</td>
+                        <td><strong>${escapeHtml(p.name)}</strong></td>
+                        <td>${escapeHtml(p.teamName)}</td>
+                        <td><strong style="color: var(--success);">${Number(p.goals) || 0}</strong></td>
+                        <td>${Number(p.assists) || 0}</td>
                     </tr>
                 `).join("")
                 : `<tr><td colspan="5" class="empty">Nenhum gol registrado ainda.</td></tr>`;
@@ -584,19 +629,32 @@
             cardsTbody.innerHTML = cards.length
                 ? cards.map(p => `
                     <tr>
-                        <td><strong>${p.name}</strong></td>
-                        <td>${p.teamName}</td>
-                        <td><span style="color: var(--warning); font-weight: 800;">🟨 ${p.yellowCards || 0}</span></td>
-                        <td><span style="color: var(--danger); font-weight: 800;">🟥 ${p.redCards || 0}</span></td>
+                        <td><strong>${escapeHtml(p.name)}</strong></td>
+                        <td>${escapeHtml(p.teamName)}</td>
+                        <td><span style="color: var(--warning); font-weight: 800;">🟨 ${Number(p.yellowCards) || 0}</span></td>
+                        <td><span style="color: var(--danger); font-weight: 800;">🟥 ${Number(p.redCards) || 0}</span></td>
                     </tr>
                 `).join("")
                 : `<tr><td colspan="4" class="empty">Nenhum cartão registrado ainda.</td></tr>`;
         }
 
-        onValue(ref(db, "tournaments"), (s) => { tournamentsData = s.val() || {}; renderPublicPortal(); });
-        onValue(ref(db, "teams"), (s) => { teamsData = s.val() || {}; renderPublicPortal(); });
-        onValue(ref(db, "players"), (s) => { playersData = s.val() || {}; renderPublicPortal(); });
-        onValue(ref(db, "matches"), (s) => { matchesData = s.val() || {}; renderPublicPortal(); });
+        onValue(ref(db, "tournaments"), (s) => {
+            tournamentsData = s.val() || {};
+            syncTournamentSelect();
+            scheduleRender();
+        });
+        onValue(ref(db, "teams"), (s) => {
+            teamsData = s.val() || {};
+            scheduleRender();
+        });
+        onValue(ref(db, "players"), (s) => {
+            playersData = s.val() || {};
+            scheduleRender();
+        });
+        onValue(ref(db, "matches"), (s) => {
+            matchesData = s.val() || {};
+            scheduleRender();
+        });
     </script>
 </body>
 </html>
