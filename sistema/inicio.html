@@ -234,11 +234,21 @@
         });
 
         onValue(ref(db, 'activeMatchId'), (snapshot) => {
-            const activeId = snapshot.val() || "jogo_padrao";
-            onValue(ref(db, 'matches/' + activeId), (matchSnapshot) => {
-                const data = matchSnapshot.val();
-                if (!data) return;
-                renderPrematch(data);
+            let unsubscribeMatch = null;
+
+            onValue(ref(db, 'activeMatchId'), (snapshot) => {
+                const activeId = snapshot.val() || "jogo_padrao";
+
+                if (typeof unsubscribeMatch === 'function') {
+                    unsubscribeMatch();
+                    unsubscribeMatch = null;
+                }
+
+                unsubscribeMatch = onValue(ref(db, 'matches/' + activeId), (matchSnapshot) => {
+                    const data = matchSnapshot.val();
+                    if (!data) return;
+                    renderPrematch(data);
+                });
             });
         });
 
@@ -277,10 +287,13 @@
             document.getElementById('away-c2').style.backgroundColor = away.color2 || "#ffffff";
             document.getElementById('away-coach').textContent = away.coach ? `Técnico: ${away.coach}` : "";
 
-            const compName = (data.tournamentId && tournamentsCache[data.tournamentId]?.name)
-                ? tournamentsCache[data.tournamentId].name
-                : "ALLFUTEBOL";
-            const roundInfo = data.roundLabel ? ` • ${data.roundLabel}` : "";
+            const resolvedTournamentId = data.tournamentId || data.meta?.tournamentId || "";
+            const resolvedRoundLabel = data.roundLabel || data.meta?.round || "";
+
+            const compName = (resolvedTournamentId && tournamentsCache[resolvedTournamentId]?.name)
+                ? tournamentsCache[resolvedTournamentId].name
+                : (data.meta?.tournamentName || "ALLFUTEBOL");
+            const roundInfo = resolvedRoundLabel ? ` • ${resolvedRoundLabel}` : "";
             document.getElementById('lbl-comp-info').textContent = `${compName}${roundInfo}`;
         }
     </script>

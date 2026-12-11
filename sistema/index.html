@@ -1181,7 +1181,7 @@
                 away: { goals: 0, shotsOn: 0, shotsOff: 0, fouls: 0, corners: 0, yellowCards: 0, redCards: 0 }
             },
             timer: { seconds: 0, period: "1° TEMPO", isRunning: false, injuryTime: 0, showInjury: false },
-            penalties: { home: [0,0,0,0,0], away: [0,0,0,0,0] },
+            penalties: { home: [0,0,0,0,0], away: [0,0,0,0,0], currentShot: 0, currentTeam: "home" },
             overlays: { inicio: false, placar: false, lineupHome: false, lineupAway: false, substitution: false, stats: false, penalties: false, endgame: false },
             substitution: { team: "", playerOut: "", playerIn: "", timestamp: 0 },
             events: {}
@@ -2024,7 +2024,10 @@
             } else if (t.format === "misto" && mode !== "cruzamento_olimpico" && t.groups && Object.keys(t.groups).length) {
                 fixtures = generateGroupMatches(t.groups, doubleLeg);
             } else if (mode === "cruzamento_olimpico" && t.groups) {
-                fixtures = generateOlympicCrossover(t.groups, doubleLeg);
+                const { byGroup } = calculateTournamentStandings(tid, t, teamsData, matchesData);
+                const sourceGroups = Object.keys(byGroup).length ? byGroup : t.groups;
+                fixtures = generateOlympicCrossover(sourceGroups, doubleLeg);
+            
             } else {
                 fixtures = generateKnockoutBracket(teams, mode, doubleLeg);
             }

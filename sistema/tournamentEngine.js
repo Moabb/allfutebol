@@ -252,7 +252,62 @@ export function generateKnockoutBracket(teams, mode = "sorteio_livre", doubleLeg
         }
     });
 
-    return bracketMatches;
+    function linkKnockoutMatches(fixtures = []) {
+    const leg1Matches = fixtures.filter(fx => Number(fx.leg || 1) === 1);
+    if (leg1Matches.length < 2) return fixtures;
+
+    const nextStageLabel = getStageNameByMatchCount(Math.floor(leg1Matches.length / 2));
+    const nextMatches = [];
+
+    for (let i = 0; i + 1 < leg1Matches.length; i += 2) {
+        const pairIndex = Math.floor(i / 2) + 1;
+        const nextId = `ko_auto_${nextStageLabel.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${pairIndex}`;
+        const slotA = "home";
+        const slotB = "away";
+
+        const matchA = leg1Matches[i];
+        const matchB = leg1Matches[i + 1];
+
+        matchA.nextMatchId = nextId;
+        matchA.nextMatchSlot = slotA;
+        matchB.nextMatchId = nextId;
+        matchB.nextMatchSlot = slotB;
+
+        const leg1VoltaA = fixtures.find(fx => fx.id === `${matchA.id}_volta`);
+        const leg1VoltaB = fixtures.find(fx => fx.id === `${matchB.id}_volta`);
+        if (leg1VoltaA) {
+            leg1VoltaA.nextMatchId = nextId;
+            leg1VoltaA.nextMatchSlot = slotA;
+        }
+        if (leg1VoltaB) {
+            leg1VoltaB.nextMatchId = nextId;
+            leg1VoltaB.nextMatchSlot = slotB;
+        }
+
+        nextMatches.push({
+            id: nextId,
+            stage: nextStageLabel,
+            round: nextStageLabel,
+            side: pairIndex <= Math.ceil(leg1Matches.length / 4) ? "A" : "B",
+            leg: 1,
+            homeTeamId: null,
+            awayTeamId: null,
+            homeName: `Vencedor ${matchA.homeName} x ${matchA.awayName}`,
+            awayName: `Vencedor ${matchB.homeName} x ${matchB.awayName}`,
+            homeLogo: "",
+            awayLogo: "",
+            winnerTeamId: null,
+            nextMatchId: null,
+            nextMatchSlot: null,
+            status: "scheduled",
+            liveMatchId: null
+        });
+    }
+
+    return [...fixtures, ...nextMatches];
+}
+
+    return bracketMatches.length >= 2 ? linkKnockoutMatches(bracketMatches) : bracketMatches;
 }
 
 export function generateOlympicCrossover(standingsByGroup, doubleLeg = false) {
@@ -278,13 +333,16 @@ export function generateOlympicCrossover(standingsByGroup, doubleLeg = false) {
 
     pairs.forEach(([home, away, tag], idx) => {
         const baseId = `ko_${tag.toLowerCase()}_${idx + 1}`;
+        const homeId = home.teamId || home.id || "";
+        const awayId = away.teamId || away.id || "";
+
         result.push({
             id: baseId,
             stage: stageLabel,
             round: `${stageLabel} (${tag})`,
             leg: 1,
-            homeTeamId: home.id,
-            awayTeamId: away.id,
+            homeTeamId: homeId,
+            awayTeamId: awayId,
             homeName: home.name,
             awayName: away.name,
             homeLogo: home.logoUrl || "",
@@ -301,8 +359,8 @@ export function generateOlympicCrossover(standingsByGroup, doubleLeg = false) {
                 stage: stageLabel,
                 round: `${stageLabel} (${tag} - Volta)`,
                 leg: 2,
-                homeTeamId: away.id,
-                awayTeamId: home.id,
+                homeTeamId: awayId,
+                awayTeamId: homeId,
                 homeName: away.name,
                 awayName: home.name,
                 homeLogo: away.logoUrl || "",
@@ -315,7 +373,62 @@ export function generateOlympicCrossover(standingsByGroup, doubleLeg = false) {
         }
     });
 
-    return result;
+    function linkKnockoutMatches(fixtures = []) {
+    const leg1Matches = fixtures.filter(fx => Number(fx.leg || 1) === 1);
+    if (leg1Matches.length < 2) return fixtures;
+
+    const nextStageLabel = getStageNameByMatchCount(Math.floor(leg1Matches.length / 2));
+    const nextMatches = [];
+
+    for (let i = 0; i + 1 < leg1Matches.length; i += 2) {
+        const pairIndex = Math.floor(i / 2) + 1;
+        const nextId = `ko_auto_${nextStageLabel.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${pairIndex}`;
+        const slotA = "home";
+        const slotB = "away";
+
+        const matchA = leg1Matches[i];
+        const matchB = leg1Matches[i + 1];
+
+        matchA.nextMatchId = nextId;
+        matchA.nextMatchSlot = slotA;
+        matchB.nextMatchId = nextId;
+        matchB.nextMatchSlot = slotB;
+
+        const leg1VoltaA = fixtures.find(fx => fx.id === `${matchA.id}_volta`);
+        const leg1VoltaB = fixtures.find(fx => fx.id === `${matchB.id}_volta`);
+        if (leg1VoltaA) {
+            leg1VoltaA.nextMatchId = nextId;
+            leg1VoltaA.nextMatchSlot = slotA;
+        }
+        if (leg1VoltaB) {
+            leg1VoltaB.nextMatchId = nextId;
+            leg1VoltaB.nextMatchSlot = slotB;
+        }
+
+        nextMatches.push({
+            id: nextId,
+            stage: nextStageLabel,
+            round: nextStageLabel,
+            side: pairIndex <= Math.ceil(leg1Matches.length / 4) ? "A" : "B",
+            leg: 1,
+            homeTeamId: null,
+            awayTeamId: null,
+            homeName: `Vencedor ${matchA.homeName} x ${matchA.awayName}`,
+            awayName: `Vencedor ${matchB.homeName} x ${matchB.awayName}`,
+            homeLogo: "",
+            awayLogo: "",
+            winnerTeamId: null,
+            nextMatchId: null,
+            nextMatchSlot: null,
+            status: "scheduled",
+            liveMatchId: null
+        });
+    }
+
+    return [...fixtures, ...nextMatches];
+}
+
+    return result.length >= 2 ? linkKnockoutMatches(result) : result;
 }
 
 export function getStageNameByMatchCount(matchCount) {

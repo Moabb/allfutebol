@@ -191,12 +191,18 @@
         const db = getDatabase(app);
 
         const activeMatchRef = ref(db, 'activeMatchId');
+        let unsubscribeMatch = null;
 
         onValue(activeMatchRef, (snapshot) => {
             const activeId = snapshot.val() || "jogo_padrao";
-            const matchRef = ref(db, 'matches/' + activeId);
 
-            onValue(matchRef, (matchSnapshot) => {
+            if (typeof unsubscribeMatch === 'function') {
+                unsubscribeMatch();
+                unsubscribeMatch = null;
+            }
+
+            const matchRef = ref(db, 'matches/' + activeId);
+            unsubscribeMatch = onValue(matchRef, (matchSnapshot) => {
                 const data = matchSnapshot.val();
                 if (!data) return;
 

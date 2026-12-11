@@ -289,16 +289,25 @@
         const activeMatchRef = ref(db, 'activeMatchId');
 
         onValue(activeMatchRef, (snapshot) => {
+            const activeMatchRef = ref(db, 'activeMatchId');
+        let unsubscribeMatch = null;
+
+        onValue(activeMatchRef, (snapshot) => {
             const activeId = snapshot.val() || "jogo_padrao";
-            console.log("Escalação sincronizada na partida ativa:", activeId);
+                console.log("Escalação sincronizada na partida ativa:", activeId);
 
-            const matchRef = ref(db, 'matches/' + activeId);
+                if (typeof unsubscribeMatch === 'function') {
+                    unsubscribeMatch();
+                    unsubscribeMatch = null;
+                }
 
-            onValue(matchRef, (matchSnapshot) => {
-                const data = matchSnapshot.val();
-                if (!data) return;
+                const matchRef = ref(db, 'matches/' + activeId);
+                unsubscribeMatch = onValue(matchRef, (matchSnapshot) => {
+                    const data = matchSnapshot.val();
+                    if (!data) return;
 
-                renderLineup(data);
+                    renderLineup(data);
+                });
             });
         });
 

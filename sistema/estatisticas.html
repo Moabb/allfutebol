@@ -227,16 +227,21 @@
         // ESCUTA DA PARTIDA ATIVA EM TEMPO REAL
         // ========================================================
         const activeMatchRef = ref(db, 'activeMatchId');
+            let unsubscribeMatch = null;
 
-        onValue(activeMatchRef, (snapshot) => {
-            const activeId = snapshot.val() || "jogo_padrao";
-            console.log("Estatísticas sincronizadas na partida ativa:", activeId);
+            onValue(activeMatchRef, (snapshot) => {
+                const activeId = snapshot.val() || "jogo_padrao";
+                console.log("Estatísticas sincronizadas na partida ativa:", activeId);
 
-            const matchRef = ref(db, 'matches/' + activeId);
+                if (typeof unsubscribeMatch === 'function') {
+                    unsubscribeMatch();
+                    unsubscribeMatch = null;
+                }
 
-            onValue(matchRef, (matchSnapshot) => {
-                const data = matchSnapshot.val();
-                if (!data) return;
+                const matchRef = ref(db, 'matches/' + activeId);
+                unsubscribeMatch = onValue(matchRef, (matchSnapshot) => {
+                    const data = matchSnapshot.val();
+                    if (!data) return;
 
                 // 1. Respeitar Visibilidade do Painel (ON/OFF)
                 const wrapper = document.getElementById('stats-wrapper');

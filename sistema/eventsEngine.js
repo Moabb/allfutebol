@@ -63,6 +63,7 @@ export function consolidateTournamentScorersAndCards(tournamentId, playersMap = 
         });
     }
 
+    const statsByPlayerId = {};
     const rows = Object.entries(playersMap || {})
         .filter(([, p]) => {
             if (!p || !p.name) return false;
@@ -72,7 +73,7 @@ export function consolidateTournamentScorersAndCards(tournamentId, playersMap = 
         .map(([id, p]) => {
             const st = normalizePlayerStats(p.stats);
             const tm = teamsMap?.[p.teamId] || {};
-            return {
+            const row = {
                 playerId: id,
                 number: Number(p.number) || 0,
                 name: p.name,
@@ -82,9 +83,54 @@ export function consolidateTournamentScorersAndCards(tournamentId, playersMap = 
                 position: p.position || "-",
                 ...st
             };
+            statsByPlayerId[id] = row;
+            return row;
         });
 
-    const scorers = [...rows]
+    const matchEvents = [];
+    Object.values(matchesMap || {}).forEach(match => {
+        if (!match) return;
+        const mTournId = match.meta?.tournamentId || match.tournamentId || "";
+        if (tournamentId && mTournId !== tournamentId) return;
+
+        const evts = match.events ? Object.values(match.events) : [];
+        evts.forEach(ev => {
+            if (!ev) return;
+            matchEvents.push(ev);
+
+            // Se o evento aponta para um jogador já presente em playersMap, ele já teve stats atualizados no clique
+            if (ev.playerId && statsByPlayerId[ev.playerId]) return;
+
+            const targetKey = ev.playerId
+                ? `evt_pl_${ev.playerId}`
+                : `evt_team_${ev.teamId || ev.side || "unknown"}_${ev.playerName || "sem_jogador"}`;
+
+            if (!statsByPlayerId[targetKey]) {
+                const tm = teamsMap?.[ev.teamId] || {};
+                const sideName = ev.side === "home"
+                    ? (match.config?.home?.name || "Casa")
+                    : (ev.side === "away" ? (match.config?.away?.name || "Visitante") : "Sem time");
+
+                statsByPlayerId[targetKey] = {
+                    playerId: targetKey,
+                    number: 0,
+                    name: ev.playerName || `Registro da Equipe (${sideName})`,
+                    teamId: ev.teamId || "",
+                    teamName: tm.name || sideName,
+                    teamLogo: tm.logoUrl || "",
+                    position: "-",
+                    ...normalizePlayerStats({})
+                };
+            }
+
+            const updated = applyEventDeltaToPlayerStats(statsByPlayerId[targetKey], ev.type, 1);
+            Object.assign(statsByPlayerId[targetKey], updated);
+        });
+    });
+
+    const consolidatedRows = Object.values(statsByPlayerId);
+
+    const scorers = [...consolidatedRows]
         .filter(r => r.goals > 0 || r.assists > 0)
         .sort((a, b) => {
             if (b.goals !== a.goals) return b.goals - a.goals;
@@ -92,7 +138,7 @@ export function consolidateTournamentScorersAndCards(tournamentId, playersMap = 
             return String(a.name).localeCompare(String(b.name), "pt-BR");
         });
 
-    const cards = [...rows]
+    const cards = [...consolidatedRows]
         .filter(r => r.yellowCards > 0 || r.redCards > 0)
         .sort((a, b) => {
             if (b.redCards !== a.redCards) return b.redCards - a.redCards;
@@ -100,18 +146,8 @@ export function consolidateTournamentScorersAndCards(tournamentId, playersMap = 
             return String(a.name).localeCompare(String(b.name), "pt-BR");
         });
 
-    // Soma também eventos diretos de partidas do campeonato caso existam
-    const matchEvents = [];
-    Object.values(matchesMap || {}).forEach(match => {
-        if (!match) return;
-        const mTournId = match.meta?.tournamentId || match.tournamentId || "";
-        if (tournamentId && mTournId !== tournamentId) return;
-        const evts = match.events ? Object.values(match.events) : [];
-        evts.forEach(ev => matchEvents.push(ev));
-    });
-
     return {
-        allPlayers: rows,
+        allPlayers: consolidatedRows.length ? consolidatedRows : rows,
         scorers,
         cards,
         matchEvents: matchEvents.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))

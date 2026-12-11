@@ -217,16 +217,21 @@
         const db = getDatabase(app);
 
         const activeMatchRef = ref(db, 'activeMatchId');
+                let unsubscribeMatch = null;
 
-        onValue(activeMatchRef, (snapshot) => {
-            const activeId = snapshot.val() || "jogo_padrao";
-            console.log("Tela final sincronizada na partida ativa:", activeId);
+                onValue(activeMatchRef, (snapshot) => {
+                    const activeId = snapshot.val() || "jogo_padrao";
+                    console.log("Tela final sincronizada na partida ativa:", activeId);
 
-            const matchRef = ref(db, 'matches/' + activeId);
+                    if (typeof unsubscribeMatch === 'function') {
+                        unsubscribeMatch();
+                        unsubscribeMatch = null;
+                    }
 
-            onValue(matchRef, (matchSnapshot) => {
-                const data = matchSnapshot.val();
-                if (!data) return;
+                    const matchRef = ref(db, 'matches/' + activeId);
+                    unsubscribeMatch = onValue(matchRef, (matchSnapshot) => {
+                        const data = matchSnapshot.val();
+                        if (!data) return;
 
                 // 1. Controle de Visibilidade Baseado no Painel
                 const wrapper = document.getElementById('endgame-wrapper');
