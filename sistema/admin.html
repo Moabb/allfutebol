@@ -533,6 +533,7 @@
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
         const auth = getAuth(app);
+        auth.languageCode = "pt-BR";
 
         let tournamentsData = {};
         let teamsData = {};
@@ -669,7 +670,7 @@
                     }
 
                     setAuthMode("signin");
-                    ok.textContent = "Conta criada! Enviamos um link de confirmação para o seu e-mail. Confirme antes de entrar.";
+                    ok.textContent = "Conta criada! Enviamos um link de confirmação para o seu e-mail (verifique também a caixa de Spam / Lixo Eletrônico).";
                     ok.style.display = "block";
                 } catch (e) {
                     err.textContent = e.code === "auth/email-already-in-use"
