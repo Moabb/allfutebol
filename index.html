@@ -1683,21 +1683,50 @@
                 });
                 if (prev && tournamentsData[prev]) sel.value = prev;
             });
+            refreshTeamSelects(document.getElementById('match-tournament-select').value);
             if (document.getElementById('draw-tournament-select').value) {
                 renderDrawBoard();
             }
         }
 
-        function refreshTeamSelects() {
-            ['player-team', 'quick-load-home', 'quick-load-away'].forEach(id => {
+        document.getElementById('match-tournament-select').addEventListener('change', (e) => {
+            refreshTeamSelects(e.target.value);
+        });
+
+        function refreshTeamSelects(filterTournamentId = "") {
+            const playerSel = document.getElementById('player-team');
+            const prevPlayer = playerSel.value;
+            playerSel.innerHTML = '<option value="">Selecione um time...</option>';
+            Object.entries(teamsData).forEach(([teamId, tm]) => {
+                const comp = tm.tournamentId && tournamentsData[tm.tournamentId] ? ` [${tournamentsData[tm.tournamentId].name}]` : '';
+                playerSel.options.add(new Option(`${tm.name}${comp}`, teamId));
+            });
+            if (prevPlayer && teamsData[prevPlayer]) playerSel.value = prevPlayer;
+
+            const activeFilter = filterTournamentId !== undefined && filterTournamentId !== null
+                ? String(filterTournamentId)
+                : String(document.getElementById('match-tournament-select')?.value || "");
+
+            const filteredEntries = Object.entries(teamsData).filter(([, tm]) => {
+                if (!activeFilter) return true;
+                return String(tm.tournamentId || "") === activeFilter;
+            });
+
+            ['quick-load-home', 'quick-load-away'].forEach(id => {
                 const sel = document.getElementById(id);
                 const prev = sel.value;
-                sel.innerHTML = '<option value="">Selecione um time...</option>';
-                Object.entries(teamsData).forEach(([teamId, tm]) => {
+                sel.innerHTML = filteredEntries.length
+                    ? '<option value="">Selecione um time...</option>'
+                    : '<option value="">Nenhum time neste campeonato</option>';
+                filteredEntries.forEach(([teamId, tm]) => {
                     const comp = tm.tournamentId && tournamentsData[tm.tournamentId] ? ` [${tournamentsData[tm.tournamentId].name}]` : '';
                     sel.options.add(new Option(`${tm.name}${comp}`, teamId));
                 });
-                if (prev && teamsData[prev]) sel.value = prev;
+                if (prev && filteredEntries.some(([teamId]) => teamId === prev)) {
+                    sel.value = prev;
+                } else {
+                    sel.value = "";
+                }
             });
         }
 
@@ -2549,7 +2578,9 @@
         }
 
         function updateUI() {
-            document.getElementById('match-tournament-select').value = localState.tournamentId || "";
+            const activeTourId = localState.tournamentId || "";
+            document.getElementById('match-tournament-select').value = activeTourId;
+            refreshTeamSelects(activeTourId);
             document.getElementById('match-round-label').value = localState.roundLabel || "";
 
             document.getElementById('home-name').value = localState.config.home.name || "";
