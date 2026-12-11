@@ -29,13 +29,38 @@
         }
 
         #login-box {
-            max-width: 400px;
-            margin: 80px auto;
+            max-width: 420px;
+            margin: 64px auto;
             background: var(--card);
             border: 1px solid #475569;
             border-radius: 10px;
             padding: 28px;
             text-align: center;
+        }
+
+        .auth-switch {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .auth-mode-btn {
+            background: #111827;
+            border: 1px solid #475569;
+            color: var(--muted);
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            justify-content: center;
+        }
+
+        .auth-mode-btn.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: #93c5fd;
         }
 
         #app-shell { display: none; max-width: 1420px; margin: 0 auto; }
@@ -149,23 +174,37 @@
 <body>
     <div id="login-box">
         <h2 style="color: var(--primary); margin-bottom: 14px;">🏆 Organizador • AllFutebol</h2>
+
+        <div class="auth-switch">
+            <button type="button" class="auth-mode-btn active" id="mode-signin">Entrar na Conta</button>
+            <button type="button" class="auth-mode-btn" id="mode-signup">Criar Conta</button>
+        </div>
+
         <div class="field" style="text-align: left;">
             <label>E-mail do Organizador</label>
             <input type="email" id="org-email" placeholder="organizador@dominio.com">
         </div>
         <div class="field" style="text-align: left;">
-            <label>Senha</label>
+            <label>Senha (mínimo 6 caracteres)</label>
             <input type="password" id="org-pass" placeholder="Sua senha">
         </div>
+        <div class="field" id="signup-confirm-field" style="text-align: left; display: none;">
+            <label>Confirmar Senha</label>
+            <input type="password" id="org-pass-confirm" placeholder="Repita a senha">
+        </div>
+
         <button id="btn-org-login" class="btn-success" style="width: 100%; justify-content: center;">Entrar</button>
         <p id="org-login-err" style="color: var(--danger); font-size: 13px; margin-top: 10px; display: none;"></p>
+        <p style="color: var(--muted); font-size: 11px; margin-top: 14px; line-height: 1.4;">
+            Conta exclusiva para gestão pública de campeonatos (sem acesso à transmissão/OBS).
+        </p>
     </div>
 
     <div id="app-shell">
         <div class="topbar">
             <div>
                 <h2 style="color: var(--success);">🏆 PAINEL DO ORGANIZADOR • ALLFUTEBOL</h2>
-                <span style="font-size: 12px; color: var(--muted);">Criação e gestão de campeonatos, times, jogadores, sorteios e resultados</span>
+                <span style="font-size: 12px; color: var(--muted);" id="org-user-label">Criação e gestão de campeonatos, times, jogadores, sorteios e resultados</span>
             </div>
             <div class="tabs">
                 <button class="tab-btn active" data-panel="p-tourns">Campeonatos</button>
@@ -173,6 +212,7 @@
                 <button class="tab-btn" data-panel="p-players">Jogadores</button>
                 <button class="tab-btn" data-panel="p-draw">Sorteio &amp; Confrontos</button>
                 <a href="./index.html" class="btn btn-muted">🌐 Ver Página Pública</a>
+                <button type="button" class="btn-sm btn-danger" id="btn-org-logout">Sair</button>
             </div>
         </div>
 
@@ -430,7 +470,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getDatabase, ref, update, onValue, push, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
-        import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
         import {
             buildGroups,
             generateRoundRobinMatches,
@@ -457,6 +497,8 @@
         let tournamentsData = {};
         let teamsData = {};
         let playersData = {};
+        let authMode = "signin";
+        let syncStarted = false;
 
         document.querySelectorAll(".tab-btn").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -467,20 +509,86 @@
             });
         });
 
-        document.getElementById("btn-org-login").addEventListener("click", () => {
+        function setAuthMode(mode) {
+            authMode = mode;
+            const isSignup = mode === "signup";
+            document.getElementById("mode-signin").classList.toggle("active", !isSignup);
+            document.getElementById("mode-signup").classList.toggle("active", isSignup);
+            document.getElementById("signup-confirm-field").style.display = isSignup ? "flex" : "none";
+            document.getElementById("btn-org-login").textContent = isSignup ? "Criar Conta de Organizador" : "Entrar";
+            document.getElementById("org-login-err").style.display = "none";
+        }
+
+        document.getElementById("mode-signin").addEventListener("click", () => setAuthMode("signin"));
+        document.getElementById("mode-signup").addEventListener("click", () => setAuthMode("signup"));
+
+        function enterOrganizerApp(user) {
+            document.getElementById("login-box").style.display = "none";
+            document.getElementById("app-shell").style.display = "block";
+            document.getElementById("org-user-label").textContent = `Organizador: ${user.email || user.uid} • Acesso restrito a campeonatos`;
+            if (!syncStarted) {
+                syncStarted = true;
+                startSync();
+            }
+        }
+
+        document.getElementById("btn-org-login").addEventListener("click", async () => {
             const email = document.getElementById("org-email").value.trim();
             const pass = document.getElementById("org-pass").value;
+            const confirmPass = document.getElementById("org-pass-confirm").value;
             const err = document.getElementById("org-login-err");
+            err.style.display = "none";
+
+            if (!email || !pass) {
+                err.textContent = "Informe e-mail e senha.";
+                err.style.display = "block";
+                return;
+            }
+
+            if (authMode === "signup") {
+                if (pass.length < 6) {
+                    err.textContent = "A senha deve ter pelo menos 6 caracteres.";
+                    err.style.display = "block";
+                    return;
+                }
+                if (pass !== confirmPass) {
+                    err.textContent = "As senhas não conferem.";
+                    err.style.display = "block";
+                    return;
+                }
+                try {
+                    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+                    await update(ref(db, `users/${cred.user.uid}`), {
+                        email: cred.user.email,
+                        role: "public_organizer",
+                        canBroadcast: false,
+                        createdAt: Date.now()
+                    });
+                    enterOrganizerApp(cred.user);
+                } catch (e) {
+                    err.textContent = e.code === "auth/email-already-in-use"
+                        ? "Este e-mail já possui conta. Use a aba 'Entrar na Conta'."
+                        : "Não foi possível criar a conta. Verifique os dados.";
+                    err.style.display = "block";
+                }
+                return;
+            }
+
             signInWithEmailAndPassword(auth, email, pass)
-                .then(() => {
-                    document.getElementById("login-box").style.display = "none";
-                    document.getElementById("app-shell").style.display = "block";
-                    startSync();
-                })
+                .then((cred) => enterOrganizerApp(cred.user))
                 .catch(() => {
                     err.textContent = "Falha no login. Verifique e-mail e senha.";
                     err.style.display = "block";
                 });
+        });
+
+        document.getElementById("btn-org-logout").addEventListener("click", () => {
+            signOut(auth).then(() => {
+                document.getElementById("app-shell").style.display = "none";
+                document.getElementById("login-box").style.display = "block";
+                document.getElementById("org-pass").value = "";
+                document.getElementById("org-pass-confirm").value = "";
+            });
         });
 
         function startSync() {
@@ -526,6 +634,7 @@
             const name = document.getElementById("t-name").value.trim();
             if (!name) return alert("Informe o nome do campeonato.");
             const id = document.getElementById("t-id").value;
+            const ownerUid = auth.currentUser?.uid || "";
             const payload = {
                 name,
                 season: document.getElementById("t-season").value.trim() || "2026",
@@ -534,6 +643,7 @@
                 groupCount: parseInt(document.getElementById("t-groups").value, 10) || 4,
                 legMode: document.getElementById("t-leg").value
             };
+            if (!id && ownerUid) payload.ownerUid = ownerUid;
             if (id) update(ref(db, `tournaments/${id}`), payload);
             else push(ref(db, "tournaments"), payload);
             document.getElementById("t-id").value = "";
