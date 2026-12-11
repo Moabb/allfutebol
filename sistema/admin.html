@@ -186,6 +186,26 @@
         }
 
         .score-in { width: 54px; text-align: center; padding: 5px; font-weight: 800; }
+        .owner-badge {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.16);
+            color: var(--success);
+            font-weight: 700;
+            margin-left: 6px;
+        }
+        .other-badge {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.16);
+            color: var(--muted);
+            font-weight: 700;
+            margin-left: 6px;
+        }
     </style>
 </head>
 <body>
@@ -324,7 +344,7 @@
                 <input type="hidden" id="tm-id">
                 <div class="grid">
                     <div class="field">
-                        <label>Campeonato</label>
+                        <label>Campeonato (apenas seus campeonatos)</label>
                         <select id="tm-tourn"></select>
                     </div>
                     <div class="field">
@@ -444,7 +464,7 @@
                 <h3>Sorteio de Grupos, Confrontos e Avanço de Fase</h3>
                 <div class="grid">
                     <div class="field">
-                        <label>Campeonato</label>
+                        <label>Campeonato (apenas seus campeonatos)</label>
                         <select id="dr-tourn"></select>
                     </div>
                     <div class="field">
@@ -517,7 +537,6 @@
         } from "./tournamentEngine.js";
         import { applyMatchResultToFixtures } from "./standingsEngine.js";
 
-        // Cole aqui sua Site Key gratuita do Cloudflare Turnstile (https://dash.cloudflare.com -> Turnstile)
         const TURNSTILE_SITE_KEY = "0x4AAAAAAGqv-m6nNK0txuzR";
 
         const firebaseConfig = {
@@ -544,6 +563,26 @@
         let turnstileToken = "";
         let turnstileWidgetId = null;
         let unverifiedUserPending = null;
+
+        function canManageTournament(t) {
+            const user = auth.currentUser;
+            if (!user || !t) return false;
+            if ((user.email || "").toLowerCase() === "moabbcel@gmail.com") return true;
+            return Boolean(t.ownerUid && t.ownerUid === user.uid);
+        }
+
+        function assertTournamentOwner(tid) {
+            const t = tournamentsData[tid];
+            if (!t) {
+                alert("Campeonato não encontrado.");
+                return false;
+            }
+            if (!canManageTournament(t)) {
+                alert("Acesso negado: você só pode alterar campeonatos criados pela sua conta.");
+                return false;
+            }
+            return true;
+        }
 
         document.querySelectorAll(".tab-btn").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -591,7 +630,7 @@
         function enterOrganizerApp(user) {
             document.getElementById("login-box").style.display = "none";
             document.getElementById("app-shell").style.display = "block";
-            document.getElementById("org-user-label").textContent = `Organizador: ${user.email || user.uid} • Acesso restrito a campeonatos`;
+            document.getElementById("org-user-label").textContent = `Organizador: ${user.email || user.uid} • Você gerencia apenas os seus campeonatos`;
             if (!syncStarted) {
                 syncStarted = true;
                 startSync();
@@ -624,7 +663,6 @@
             ok.style.display = "none";
             document.getElementById("btn-resend-verif").style.display = "none";
 
-            // Bloqueia bots que preenchem campos ocultos ou submetem instantaneamente
             if (honeypotVal !== "" || (Date.now() - formOpenedAt) < 1500) {
                 err.textContent = "Validação de segurança falhou. Tente novamente.";
                 err.style.display = "block";
@@ -713,12 +751,15 @@
                 tournamentsData = s.val() || {};
                 renderTourns();
                 syncSelects();
+                renderTeams();
+                renderPlayers();
                 renderDraw();
             });
             onValue(ref(db, "teams"), (s) => {
                 teamsData = s.val() || {};
                 renderTeams();
                 syncSelects();
+                renderPlayers();
                 renderDraw();
             });
             onValue(ref(db, "players"), (s) => {
@@ -728,21 +769,32 @@
         }
 
         function syncSelects() {
-            ["tm-tourn", "dr-tourn"].forEach(id => {
-                const el = document.getElementById(id);
-                const prev = el.value;
-                el.innerHTML = id === "tm-tourn" ? `<option value="">Sem vínculo</option>` : "";
-                Object.entries(tournamentsData).forEach(([tid, t]) => {
-                    el.options.add(new Option(`${t.name} (${t.season || "2026"})`, tid));
-                });
-                if (prev && tournamentsData[prev]) el.value = prev;
+            const managedEntries = Object.entries(tournamentsData).filter(([, t]) => canManageTournament(t));
+
+            const tmSel = document.getElementById("tm-tourn");
+            const prevTm = tmSel.value;
+            tmSel.innerHTML = `<option value="">Sem vínculo</option>`;
+            managedEntries.forEach(([tid, t]) => {
+                tmSel.options.add(new Option(`${t.name} (${t.season || "2026"})`, tid));
             });
+            if (prevTm && managedEntries.some(([tid]) => tid === prevTm)) tmSel.value = prevTm;
+
+            const drSel = document.getElementById("dr-tourn");
+            const prevDr = drSel.value;
+            drSel.innerHTML = managedEntries.length ? "" : `<option value="">Nenhum campeonato seu cadastrado</option>`;
+            managedEntries.forEach(([tid, t]) => {
+                drSel.options.add(new Option(`${t.name} (${t.season || "2026"})`, tid));
+            });
+            if (prevDr && managedEntries.some(([tid]) => tid === prevDr)) drSel.value = prevDr;
 
             const plSel = document.getElementById("pl-team");
             const prevPl = plSel.value;
             plSel.innerHTML = `<option value="">Selecione...</option>`;
             Object.entries(teamsData).forEach(([tmId, tm]) => {
-                plSel.options.add(new Option(tm.name, tmId));
+                const linkedTourn = tm.tournamentId ? tournamentsData[tm.tournamentId] : null;
+                if (!tm.tournamentId || (linkedTourn && canManageTournament(linkedTourn))) {
+                    plSel.options.add(new Option(tm.name, tmId));
+                }
             });
             if (prevPl && teamsData[prevPl]) plSel.value = prevPl;
         }
@@ -751,16 +803,23 @@
             const name = document.getElementById("t-name").value.trim();
             if (!name) return alert("Informe o nome do campeonato.");
             const id = document.getElementById("t-id").value;
-            const ownerUid = auth.currentUser?.uid || "";
+            const currentUser = auth.currentUser;
+            if (!currentUser) return alert("Faça login novamente.");
+
+            if (id && !assertTournamentOwner(id)) return;
+
+            const existingOwner = id ? tournamentsData[id]?.ownerUid : null;
             const payload = {
                 name,
                 season: document.getElementById("t-season").value.trim() || "2026",
                 format: document.getElementById("t-format").value,
                 bracketMode: document.getElementById("t-mode").value,
                 groupCount: parseInt(document.getElementById("t-groups").value, 10) || 4,
-                legMode: document.getElementById("t-leg").value
+                legMode: document.getElementById("t-leg").value,
+                ownerUid: existingOwner || currentUser.uid,
+                ownerEmail: tournamentsData[id]?.ownerEmail || currentUser.email || ""
             };
-            if (!id && ownerUid) payload.ownerUid = ownerUid;
+
             if (id) update(ref(db, `tournaments/${id}`), payload);
             else push(ref(db, "tournaments"), payload);
             document.getElementById("t-id").value = "";
@@ -774,24 +833,41 @@
 
         function renderTourns() {
             const tb = document.getElementById("t-tbody");
-            tb.innerHTML = Object.entries(tournamentsData).map(([id, t]) => `
-                <tr>
-                    <td><strong>${t.name}</strong></td>
-                    <td>${t.season || "2026"}</td>
-                    <td>${t.format}</td>
-                    <td>${t.legMode === "double" ? "Ida e Volta" : "Jogo Único"}</td>
-                    <td class="actions">
-                        <a href="./index.html?tournamentId=${id}" target="_blank" class="btn btn-sm btn-muted">🌐 Público</a>
+            const entries = Object.entries(tournamentsData);
+            if (!entries.length) {
+                tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Nenhum campeonato cadastrado ainda.</td></tr>`;
+                return;
+            }
+            tb.innerHTML = entries.map(([id, t]) => {
+                const isMine = canManageTournament(t);
+                const badge = isMine
+                    ? `<span class="owner-badge">Seu campeonato</span>`
+                    : `<span class="other-badge">Outro organizador</span>`;
+                const actionButtons = isMine
+                    ? `
                         <button class="btn-sm btn-warning" onclick="editT('${id}')">Editar</button>
-                        <button class="btn-sm btn-danger" onclick="delItem('tournaments','${id}')">Excluir</button>
-                    </td>
-                </tr>
-            `).join("");
+                        <button class="btn-sm btn-danger" onclick="deleteTournament('${id}')">Excluir</button>
+                    `
+                    : `<span style="color:var(--muted); font-size:12px;">Somente leitura</span>`;
+
+                return `
+                    <tr>
+                        <td><strong>${t.name}</strong>${badge}</td>
+                        <td>${t.season || "2026"}</td>
+                        <td>${t.format}</td>
+                        <td>${t.legMode === "double" ? "Ida e Volta" : "Jogo Único"}</td>
+                        <td class="actions">
+                            <a href="./index.html?tournamentId=${id}" target="_blank" class="btn btn-sm btn-muted">🌐 Público</a>
+                            ${actionButtons}
+                        </td>
+                    </tr>
+                `;
+            }).join("");
         }
 
         window.editT = (id) => {
+            if (!assertTournamentOwner(id)) return;
             const t = tournamentsData[id];
-            if (!t) return;
             document.getElementById("t-id").value = id;
             document.getElementById("t-name").value = t.name || "";
             document.getElementById("t-season").value = t.season || "2026";
@@ -801,12 +877,22 @@
             document.getElementById("t-leg").value = t.legMode || "single";
         };
 
+        window.deleteTournament = (id) => {
+            if (!assertTournamentOwner(id)) return;
+            if (confirm("Excluir este campeonato?")) {
+                remove(ref(db, `tournaments/${id}`));
+            }
+        };
+
         document.getElementById("btn-save-tm").addEventListener("click", () => {
             const name = document.getElementById("tm-name").value.trim();
             if (!name) return alert("Informe o nome do time.");
+            const tournId = document.getElementById("tm-tourn").value;
+            if (tournId && !assertTournamentOwner(tournId)) return;
+
             const id = document.getElementById("tm-id").value;
             const payload = {
-                tournamentId: document.getElementById("tm-tourn").value,
+                tournamentId: tournId,
                 name,
                 shortName: (document.getElementById("tm-short").value.trim() || name.slice(0, 3)).toUpperCase(),
                 logoUrl: document.getElementById("tm-logo").value.trim(),
@@ -830,23 +916,35 @@
 
         function renderTeams() {
             const tb = document.getElementById("tm-tbody");
-            tb.innerHTML = Object.entries(teamsData).map(([id, tm]) => `
-                <tr>
-                    <td>${tm.logoUrl ? `<img src="${tm.logoUrl}" class="crest" alt="">` : "-"}</td>
-                    <td><strong>${tm.name}</strong></td>
-                    <td>${tournamentsData[tm.tournamentId]?.name || "-"}</td>
-                    <td>${tm.pot ? `Pote ${tm.pot}` : "-"}</td>
-                    <td class="actions">
+            tb.innerHTML = Object.entries(teamsData).map(([id, tm]) => {
+                const linkedTourn = tm.tournamentId ? tournamentsData[tm.tournamentId] : null;
+                const canEdit = !tm.tournamentId || canManageTournament(linkedTourn);
+                const actions = canEdit
+                    ? `
                         <button class="btn-sm btn-warning" onclick="editTm('${id}')">Editar</button>
                         <button class="btn-sm btn-danger" onclick="delItem('teams','${id}')">Excluir</button>
-                    </td>
-                </tr>
-            `).join("");
+                    `
+                    : `<span style="color:var(--muted); font-size:12px;">Bloqueado</span>`;
+
+                return `
+                    <tr>
+                        <td>${tm.logoUrl ? `<img src="${tm.logoUrl}" class="crest" alt="">` : "-"}</td>
+                        <td><strong>${tm.name}</strong></td>
+                        <td>${linkedTourn?.name || "-"}</td>
+                        <td>${tm.pot ? `Pote ${tm.pot}` : "-"}</td>
+                        <td class="actions">${actions}</td>
+                    </tr>
+                `;
+            }).join("");
         }
 
         window.editTm = (id) => {
             const tm = teamsData[id];
             if (!tm) return;
+            const linkedTourn = tm.tournamentId ? tournamentsData[tm.tournamentId] : null;
+            if (tm.tournamentId && !canManageTournament(linkedTourn)) {
+                return alert("Você não tem permissão para editar times de campeonato de outro organizador.");
+            }
             document.getElementById("tm-id").value = id;
             document.getElementById("tm-tourn").value = tm.tournamentId || "";
             document.getElementById("tm-name").value = tm.name || "";
@@ -862,6 +960,12 @@
             const name = document.getElementById("pl-name").value.trim();
             const teamId = document.getElementById("pl-team").value;
             if (!name || !teamId) return alert("Selecione o time e informe o nome do jogador.");
+            const tm = teamsData[teamId];
+            const linkedTourn = tm?.tournamentId ? tournamentsData[tm.tournamentId] : null;
+            if (tm?.tournamentId && !canManageTournament(linkedTourn)) {
+                return alert("Você não pode adicionar jogadores a um time de campeonato de outro organizador.");
+            }
+
             const id = document.getElementById("pl-id").value;
             const existingStats = id && playersData[id]?.stats ? playersData[id].stats : { games: 0, goals: 0, assists: 0, yellowCards: 0, redCards: 0, fouls: 0 };
             const payload = {
@@ -885,25 +989,39 @@
 
         function renderPlayers() {
             const tb = document.getElementById("pl-tbody");
-            tb.innerHTML = Object.entries(playersData).map(([id, p]) => `
-                <tr>
-                    <td>${p.number || 0}</td>
-                    <td><strong>${p.name}</strong></td>
-                    <td>${teamsData[p.teamId]?.name || "-"}</td>
-                    <td>${p.position || "-"}</td>
-                    <td>${p.stats?.goals || 0}</td>
-                    <td>${p.stats?.assists || 0}</td>
-                    <td class="actions">
+            tb.innerHTML = Object.entries(playersData).map(([id, p]) => {
+                const tm = p.teamId ? teamsData[p.teamId] : null;
+                const linkedTourn = tm?.tournamentId ? tournamentsData[tm.tournamentId] : null;
+                const canEdit = !tm?.tournamentId || canManageTournament(linkedTourn);
+                const actions = canEdit
+                    ? `
                         <button class="btn-sm btn-warning" onclick="editPl('${id}')">Editar</button>
                         <button class="btn-sm btn-danger" onclick="delItem('players','${id}')">Excluir</button>
-                    </td>
-                </tr>
-            `).join("");
+                    `
+                    : `<span style="color:var(--muted); font-size:12px;">Bloqueado</span>`;
+
+                return `
+                    <tr>
+                        <td>${p.number || 0}</td>
+                        <td><strong>${p.name}</strong></td>
+                        <td>${tm?.name || "-"}</td>
+                        <td>${p.position || "-"}</td>
+                        <td>${p.stats?.goals || 0}</td>
+                        <td>${p.stats?.assists || 0}</td>
+                        <td class="actions">${actions}</td>
+                    </tr>
+                `;
+            }).join("");
         }
 
         window.editPl = (id) => {
             const p = playersData[id];
             if (!p) return;
+            const tm = p.teamId ? teamsData[p.teamId] : null;
+            const linkedTourn = tm?.tournamentId ? tournamentsData[tm.tournamentId] : null;
+            if (tm?.tournamentId && !canManageTournament(linkedTourn)) {
+                return alert("Você não tem permissão para editar jogadores de campeonato de outro organizador.");
+            }
             document.getElementById("pl-id").value = id;
             document.getElementById("pl-team").value = p.teamId || "";
             document.getElementById("pl-num").value = p.number || "";
@@ -923,6 +1041,7 @@
 
         document.getElementById("btn-dr-groups").addEventListener("click", () => {
             const tid = document.getElementById("dr-tourn").value;
+            if (!assertTournamentOwner(tid)) return;
             const teams = getTTeams(tid);
             if (teams.length < 2) return alert("Vincule pelo menos 2 times ao campeonato.");
             const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
@@ -931,6 +1050,7 @@
 
         document.getElementById("btn-dr-fixtures").addEventListener("click", () => {
             const tid = document.getElementById("dr-tourn").value;
+            if (!assertTournamentOwner(tid)) return;
             const t = tournamentsData[tid];
             const teams = getTTeams(tid);
             if (!t || teams.length < 2) return alert("Selecione um campeonato com pelo menos 2 times.");
@@ -946,6 +1066,7 @@
 
         document.getElementById("btn-dr-next").addEventListener("click", () => {
             const tid = document.getElementById("dr-tourn").value;
+            if (!assertTournamentOwner(tid)) return;
             const t = tournamentsData[tid];
             if (!t) return;
             const fixtures = Array.isArray(t.fixtures) ? [...t.fixtures] : Object.values(t.fixtures || {});
@@ -982,6 +1103,7 @@
         });
 
         window.saveScore = (tid, fxId) => {
+            if (!assertTournamentOwner(tid)) return;
             const t = tournamentsData[tid];
             if (!t) return;
             const hg = Math.max(0, parseInt(document.getElementById(`sh-${fxId}`).value, 10) || 0);
@@ -995,7 +1117,7 @@
             const tid = document.getElementById("dr-tourn").value;
             const gWrap = document.getElementById("dr-groups-view");
             const tb = document.getElementById("dr-tbody");
-            if (!tid || !tournamentsData[tid]) {
+            if (!tid || !tournamentsData[tid] || !canManageTournament(tournamentsData[tid])) {
                 gWrap.innerHTML = "";
                 tb.innerHTML = "";
                 return;
