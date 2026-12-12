@@ -48,10 +48,17 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
             gap: 16px;
             border-bottom: 2px solid rgba(255, 255, 255, 0.12);
             padding-bottom: 14px;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
+        }
+
+        .draw-title-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
         }
 
         .draw-title {
@@ -60,6 +67,19 @@
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 1px;
+            line-height: 1.05;
+        }
+
+        .draw-stage-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            color: #fbbf24;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
         }
 
         .draw-badge {
@@ -70,6 +90,53 @@
             border-radius: 999px;
             background: #f59e0b;
             color: #0f172a;
+            text-transform: uppercase;
+        }
+
+        .analog-pick-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 16px;
+            margin-bottom: 18px;
+            border-radius: 10px;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(16, 185, 129, 0.65);
+            box-shadow: 0 0 24px rgba(16, 185, 129, 0.2);
+        }
+
+        .analog-pick-banner.active {
+            display: flex;
+        }
+
+        .analog-pick-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            color: #34d399;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+        }
+
+        .analog-pick-team {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: 'Kanit', sans-serif;
+            font-size: 22px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .analog-pick-dest {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            font-weight: 900;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: #10b981;
+            color: #06281e;
             text-transform: uppercase;
         }
 
@@ -107,8 +174,15 @@
             font-size: 17px;
             font-weight: 700;
             text-transform: uppercase;
+            border: 1px solid transparent;
         }
         .team-row:last-child { margin-bottom: 0; }
+
+        .team-row.last-picked {
+            background: rgba(16, 185, 129, 0.22);
+            border-color: #10b981;
+            box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+        }
 
         .team-crest {
             width: 28px;
@@ -117,15 +191,82 @@
             border-radius: 4px;
             flex-shrink: 0;
         }
+
+        .stage-fixtures-section {
+            display: none;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 2px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .stage-fixtures-section.visible {
+            display: block;
+        }
+
+        .stage-fixtures-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 15px;
+            font-weight: 900;
+            color: #fbbf24;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+
+        .fixtures-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 12px;
+        }
+
+        .fixture-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 15px;
+        }
+
+        .fixture-vs {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            color: #f59e0b;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: rgba(245, 158, 11, 0.14);
+        }
     </style>
 </head>
 <body>
     <div id="draw-wrapper">
         <div class="draw-header">
-            <div class="draw-title" id="overlay-tournament-name">SORTEIO DE GRUPOS</div>
+            <div class="draw-title-group">
+                <div class="draw-title" id="overlay-tournament-name">SORTEIO DE GRUPOS</div>
+                <div class="draw-stage-pill" id="overlay-draw-stage">ETAPA: SORTEIO</div>
+            </div>
             <div class="draw-badge" id="overlay-draw-mode">AO VIVO</div>
         </div>
+
+        <div class="analog-pick-banner" id="analog-pick-banner">
+            <span class="analog-pick-label">🎱 ÚLTIMA BOLINHA / MARCAÇÃO</span>
+            <div class="analog-pick-team">
+                <img id="analog-pick-crest" class="team-crest" style="display:none;" alt="">
+                <span id="analog-pick-name"></span>
+            </div>
+            <span class="analog-pick-dest" id="analog-pick-dest"></span>
+        </div>
+
         <div class="groups-grid" id="overlay-groups-grid"></div>
+
+        <div class="stage-fixtures-section" id="stage-fixtures-section">
+            <div class="stage-fixtures-title" id="stage-fixtures-title">CONFRONTOS DA ETAPA</div>
+            <div class="fixtures-grid" id="overlay-fixtures-grid"></div>
+        </div>
     </div>
 
     <script type="module">
@@ -178,8 +319,33 @@
             }
 
             document.getElementById('overlay-tournament-name').textContent = t.name || "SORTEIO DE GRUPOS";
+            const stageLabel = t.drawStageLabel || (t.drawType === "analogico" ? "Sorteio Analógico • Bolinhas e Grupos" : "Formação de Grupos");
+            document.getElementById('overlay-draw-stage').textContent = `ETAPA: ${stageLabel}`;
             document.getElementById('overlay-draw-mode').textContent =
                 t.drawType === "analogico" ? "SORTEIO ANALÓGICO" : "SORTEIO DO SISTEMA";
+
+            const banner = document.getElementById('analog-pick-banner');
+            const lastPick = t.analogLastPick;
+            if (lastPick && lastPick.teamName) {
+                banner.classList.add('active');
+                document.getElementById('analog-pick-name').textContent = lastPick.teamName;
+                document.getElementById('analog-pick-dest').textContent =
+                    lastPick.group && lastPick.group !== "REMOVIDO" ? `GRUPO ${lastPick.group}` : "REMOVIDO";
+                const crestEl = document.getElementById('analog-pick-crest');
+                if (lastPick.teamLogo) {
+                    crestEl.src = lastPick.teamLogo;
+                    crestEl.style.display = "inline-block";
+                    crestEl.onerror = () => { crestEl.style.display = "none"; };
+                } else {
+                    crestEl.removeAttribute("src");
+                    crestEl.style.display = "none";
+                }
+            } else {
+                banner.classList.remove('active');
+            }
+
+            const lastPickedTeamId = lastPick?.teamId || "";
+            const lastPickedGroup = lastPick?.group || "";
 
             const grid = document.getElementById('overlay-groups-grid');
             grid.innerHTML = "";
@@ -195,7 +361,10 @@
                     const imgTag = tm.logoUrl
                         ? `<img src="${tm.logoUrl}" class="team-crest" onerror="this.style.display='none'" alt="">`
                         : "";
-                    return `<div class="team-row">${imgTag}<span>${tm.name}</span></div>`;
+                    const isHighlighted = lastPickedGroup !== "REMOVIDO" &&
+                        ((lastPickedTeamId && tm.id === lastPickedTeamId) ||
+                         (lastPick?.teamName && tm.name === lastPick.teamName));
+                    return `<div class="team-row${isHighlighted ? ' last-picked' : ''}">${imgTag}<span>${tm.name}</span></div>`;
                 }).join("");
 
                 card.innerHTML = `
@@ -204,6 +373,39 @@
                 `;
                 grid.appendChild(card);
             });
+
+            const fixturesSection = document.getElementById('stage-fixtures-section');
+            const fixturesGrid = document.getElementById('overlay-fixtures-grid');
+            const fixturesTitle = document.getElementById('stage-fixtures-title');
+            const allFixtures = Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {});
+
+            if (allFixtures.length > 0 && t.format !== "pontos_corridos") {
+                const targetStage = t.drawStageLabel || allFixtures[allFixtures.length - 1]?.round || allFixtures[allFixtures.length - 1]?.stage || "";
+                const filteredFixtures = targetStage
+                    ? allFixtures.filter(fx => (fx.round || fx.stage || "").toLowerCase() === targetStage.toLowerCase())
+                    : [];
+                const displayFixtures = filteredFixtures.length > 0 ? filteredFixtures : allFixtures.slice(-8);
+
+                fixturesTitle.textContent = `CONFRONTOS • ${targetStage || "ETAPA ATUAL"}`;
+                fixturesGrid.innerHTML = displayFixtures.map(fx => {
+                    const hG = fx.result?.homeGoals ?? fx.homeGoals;
+                    const aG = fx.result?.awayGoals ?? fx.awayGoals;
+                    const centerText = (hG !== undefined && hG !== null && hG !== "" && aG !== undefined && aG !== null && aG !== "")
+                        ? `${hG} X ${aG}`
+                        : "VS";
+                    return `
+                        <div class="fixture-card">
+                            <span>${fx.homeName}</span>
+                            <span class="fixture-vs">${centerText}</span>
+                            <span>${fx.awayName}</span>
+                        </div>
+                    `;
+                }).join("");
+                fixturesSection.classList.add('visible');
+            } else {
+                fixturesSection.classList.remove('visible');
+                fixturesGrid.innerHTML = "";
+            }
         }
     </script>
 </body>
