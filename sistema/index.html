@@ -436,6 +436,29 @@
             text-align: center;
             font-weight: 700;
         }
+        .fixture-picker-bar {
+            background: #111827;
+            border: 1px solid var(--primaria);
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            align-items: end;
+        }
+        .draw-stage-banner {
+            background: #111827;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
     </style>
 </head>
 <body>
@@ -474,6 +497,22 @@
 
         <!-- ABA 1: CONTROLE AO VIVO -->
         <div id="tab-live" class="tab-panel active">
+            <div class="fixture-picker-bar">
+                <div class="form-group" style="margin:0;">
+                    <label>🏆 Campeonato dos Confrontos Sorteados</label>
+                    <select id="live-fixture-tournament-select"></select>
+                </div>
+                <div class="form-group" style="margin:0; grid-column: span 2;">
+                    <label>⚔️ Selecionar Confronto Já Sorteado para Operar</label>
+                    <select id="live-drawn-fixture-select">
+                        <option value="">Nenhum confronto sorteado encontrado</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                    <button id="btn-load-drawn-fixture" class="btn-success" style="width:100%;">▶ Carregar Confronto no Controle</button>
+                </div>
+            </div>
+
             <div class="collapsible-container">
                 <div class="collapsible-header" id="btn-toggle-config">
                     <h2>⚙️ CONFIGURAÇÃO DO JOGO, ESCALAÇÕES &amp; DESIGN</h2>
@@ -626,6 +665,7 @@
                 <h2 style="color: var(--sucesso); font-size: 20px; padding:0;">🔴 PLACAR EM TEMPO REAL</h2>
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                     <span id="live-tournament-badge" class="badge-pill" style="display:none;"></span>
+                    <span id="live-fixture-badge" class="badge-pill" style="display:none; background:var(--primaria);"></span>
                     <span id="live-finished-badge" class="badge-pill" style="display:none; background:var(--perigo);">PARTIDA ENCERRADA</span>
                 </div>
             </div>
@@ -926,6 +966,18 @@
                         </select>
                     </div>
                     <div class="form-group">
+                        <label>Etapa / Fase Exibida no Overlay de Sorteio</label>
+                        <select id="draw-stage-label-select">
+                            <option value="Sorteio Analógico • Bolinhas e Grupos">Sorteio Analógico • Bolinhas e Grupos</option>
+                            <option value="Formação de Grupos">Formação de Grupos</option>
+                            <option value="Grupos Definidos">Grupos Definidos</option>
+                            <option value="Oitavas de Final">Oitavas de Final</option>
+                            <option value="Quartas de Final">Quartas de Final</option>
+                            <option value="Semifinal">Semifinal</option>
+                            <option value="Final">Final</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label>Modo do Chaveamento / Mata-Mata</label>
                         <select id="draw-mode-select">
                             <option value="sorteio_livre">Sorteio Livre / Aleatório</option>
@@ -952,6 +1004,18 @@
                     </div>
                 </div>
 
+                <div class="draw-stage-banner">
+                    <div>
+                        <div style="font-size:12px; color:var(--texto-mutado);">OVERLAY DE SORTEIO NA TRANSMISSÃO (<code>sorteio.html</code>)</div>
+                        <div id="draw-overlay-status-text" style="font-size:14px; font-weight:700; margin-top:4px;">Status: Oculto</div>
+                        <div id="analog-last-pick-banner" style="font-size:12px; color:var(--alerta); margin-top:3px;"></div>
+                    </div>
+                    <div class="table-actions">
+                        <button id="btn-draw-tab-toggle-overlay" class="btn-warning">🎲 Exibir / Ocultar Overlay Sorteio</button>
+                        <button id="btn-draw-tab-toggle-standings" class="btn-muted">📊 Exibir / Ocultar Classificação</button>
+                    </div>
+                </div>
+
                 <div class="table-actions" id="system-draw-actions">
                     <button id="btn-run-groups-draw" class="btn-warning">🎲 Sortear Grupos (Sistema)</button>
                     <button id="btn-clear-groups" class="btn-muted">🗑️ Limpar Grupos</button>
@@ -963,7 +1027,7 @@
             <div class="card" id="analog-draw-card" style="border-color: var(--alerta);">
                 <h3 style="color: var(--alerta);">🎱 Sorteio Analógico (Marcar Grupo de Cada Time)</h3>
                 <p style="color: var(--texto-mutado); font-size: 13px; margin-top: 0;">
-                    Tire a bolinha/papel no sorteio físico e clique no grupo em que o time caiu. A atualização vai em tempo real para o Firebase e para o overlay <code>sorteio.html</code>.
+                    Tire a bolinha/papel no sorteio físico e clique no grupo em que o time caiu. A atualização vai em tempo real para o Firebase, para o overlay <code>sorteio.html</code>, para a classificação e para os organizadores.
                 </p>
                 <div id="analog-teams-list"></div>
             </div>
@@ -1166,9 +1230,11 @@
         let teamsData = {};
         let playersData = {};
         let currentTournamentOverlayView = "scorers";
+        let syncFixtureTimer = null;
 
         const defaultState = {
             tournamentId: "",
+            fixtureId: "",
             roundLabel: "",
             finished: false,
             config: {
@@ -1244,6 +1310,168 @@
                 });
         }
 
+        function syncLiveScoreToTournamentFixtureAndConsolidate(nextHomeGoals, nextAwayGoals, isFinished = false) {
+            const tId = localState.meta?.tournamentId || localState.tournamentId || "";
+            const fxId = localState.meta?.fixtureId || localState.fixtureId || "";
+            if (!tId || !tournamentsData[tId]) return;
+
+            const t = tournamentsData[tId];
+            const updatesPayload = { updatedAt: Date.now() };
+
+            if (fxId) {
+                const currentFixtures = Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {});
+                const hasFx = currentFixtures.some(f => String(f.id) === String(fxId));
+                if (hasFx) {
+                    updatesPayload.fixtures = applyMatchResultToFixtures(currentFixtures, fxId, {
+                        finished: isFinished,
+                        stats: {
+                            home: { goals: Number(nextHomeGoals) || 0 },
+                            away: { goals: Number(nextAwayGoals) || 0 }
+                        }
+                    });
+                }
+            }
+
+            const consolidated = consolidateTournamentScorersAndCards(tId, playersData, teamsData, {
+                ...matchesData,
+                [matchId]: {
+                    ...localState,
+                    finished: isFinished || Boolean(localState.finished),
+                    stats: {
+                        ...(localState.stats || {}),
+                        home: { ...(localState.stats?.home || {}), goals: Number(nextHomeGoals) || 0 },
+                        away: { ...(localState.stats?.away || {}), goals: Number(nextAwayGoals) || 0 }
+                    }
+                }
+            });
+
+            updatesPayload.consolidatedStats = {
+                scorers: consolidated.scorers,
+                cards: consolidated.cards,
+                updatedAt: Date.now()
+            };
+
+            update(ref(db, `tournaments/${tId}`), updatesPayload);
+        }
+
+        function scheduleFixtureAndStandingsSync(nextHomeGoals, nextAwayGoals) {
+            if (syncFixtureTimer) clearTimeout(syncFixtureTimer);
+            syncFixtureTimer = setTimeout(() => {
+                syncLiveScoreToTournamentFixtureAndConsolidate(nextHomeGoals, nextAwayGoals, Boolean(localState.finished));
+            }, 250);
+        }
+
+        function refreshDrawnFixturesPicker() {
+            const tSel = document.getElementById('live-fixture-tournament-select');
+            const fSel = document.getElementById('live-drawn-fixture-select');
+            if (!tSel || !fSel) return;
+
+            const prevTour = tSel.value;
+            const prevFix = fSel.value;
+
+            tSel.innerHTML = "";
+            const tEntries = Object.entries(tournamentsData);
+            if (!tEntries.length) {
+                tSel.options.add(new Option("Nenhum campeonato", ""));
+                fSel.innerHTML = '<option value="">Nenhum confronto sorteado encontrado</option>';
+                return;
+            }
+
+            tEntries.forEach(([tid, t]) => {
+                tSel.options.add(new Option(`${t.name} (${t.season || "2026"})`, tid));
+            });
+
+            const activeTourId = prevTour && tournamentsData[prevTour]
+                ? prevTour
+                : ((localState.meta?.tournamentId || localState.tournamentId) && tournamentsData[localState.meta?.tournamentId || localState.tournamentId]
+                    ? (localState.meta?.tournamentId || localState.tournamentId)
+                    : tEntries[0][0]);
+
+            tSel.value = activeTourId;
+
+            const t = tournamentsData[activeTourId];
+            const fixtures = t ? (Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {})) : [];
+
+            fSel.innerHTML = "";
+            if (!fixtures.length) {
+                fSel.options.add(new Option("Nenhum confronto sorteado neste campeonato", ""));
+                return;
+            }
+
+            fixtures.forEach((fx, idx) => {
+                const hG = fx.result?.homeGoals ?? fx.homeGoals;
+                const aG = fx.result?.awayGoals ?? fx.awayGoals;
+                const scoreTxt = (hG !== undefined && hG !== null && hG !== "" && aG !== undefined && aG !== null && aG !== "")
+                    ? ` [${hG}x${aG}]`
+                    : " [Pendente]";
+                const stageTxt = fx.round || fx.stage || `Jogo ${idx + 1}`;
+                const legTxt = fx.legLabel ? ` • ${fx.legLabel}` : "";
+                fSel.options.add(new Option(`${stageTxt}${legTxt}: ${fx.homeName} x ${fx.awayName}${scoreTxt}`, fx.id));
+            });
+
+            const targetFxId = prevFix && fixtures.some(f => String(f.id) === String(prevFix))
+                ? prevFix
+                : (localState.meta?.fixtureId || localState.fixtureId || "");
+
+            if (targetFxId && fixtures.some(f => String(f.id) === String(targetFxId))) {
+                fSel.value = targetFxId;
+            }
+        }
+
+        document.getElementById('live-fixture-tournament-select')?.addEventListener('change', refreshDrawnFixturesPicker);
+
+        document.getElementById('btn-load-drawn-fixture')?.addEventListener('click', () => {
+            const tid = document.getElementById('live-fixture-tournament-select')?.value;
+            const fxId = document.getElementById('live-drawn-fixture-select')?.value;
+            if (!tid || !tournamentsData[tid] || !fxId) {
+                return alert("Selecione um campeonato e um confronto já sorteado.");
+            }
+            const t = tournamentsData[tid];
+            const fixtures = Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {});
+            const fx = fixtures.find(item => String(item.id) === String(fxId));
+            if (!fx) return alert("Confronto não encontrado.");
+
+            const homeTeam = teamsData[fx.homeTeamId] || null;
+            const awayTeam = teamsData[fx.awayTeamId] || null;
+            const designCfg = localState.config?.design || defaultState.config.design;
+            const targetMatchKey = `${tid}_${fx.id}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+            const existingMatch = matchesData[targetMatchKey];
+            const payload = existingMatch
+                ? {
+                    ...existingMatch,
+                    tournamentId: tid,
+                    fixtureId: fx.id,
+                    roundLabel: fx.round || fx.stage || existingMatch.roundLabel || "",
+                    meta: {
+                        ...(existingMatch.meta || {}),
+                        tournamentId: tid,
+                        tournamentName: t.name || "",
+                        fixtureId: fx.id,
+                        round: fx.round || fx.stage || ""
+                    }
+                }
+                : {
+                    ...buildLiveMatchPayload(fx, homeTeam, awayTeam, designCfg, {
+                        tournamentId: tid,
+                        tournamentName: t.name || ""
+                    }),
+                    tournamentId: tid,
+                    fixtureId: fx.id
+                };
+
+            if (fx.result && (fx.result.homeGoals !== undefined || fx.result.awayGoals !== undefined) && !existingMatch) {
+                payload.stats.home.goals = Number(fx.result.homeGoals) || 0;
+                payload.stats.away.goals = Number(fx.result.awayGoals) || 0;
+            }
+
+            set(ref(db, `matches/${targetMatchKey}`), payload);
+            set(ref(db, 'activeMatchId'), targetMatchKey);
+            matchId = targetMatchKey;
+            document.getElementById('match-id-new').value = targetMatchKey;
+            connectToMatch();
+        });
+
         document.getElementById('btn-hide-all-overlays')?.addEventListener('click', () => {
             update(ref(db, `matches/${matchId}/overlays`), {
                 inicio: false,
@@ -1267,6 +1495,7 @@
                 penalties: { home: [0, 0, 0, 0, 0], away: [0, 0, 0, 0, 0] },
                 events: {}
             });
+            scheduleFixtureAndStandingsSync(0, 0);
         });
 
         function findTeamIdBySide(side) {
@@ -1395,6 +1624,13 @@
                 const updatedStats = applyEventDeltaToPlayerStats(playersData[realPlayerId].stats || {}, type, 1);
                 update(ref(db, `players/${realPlayerId}/stats`), updatedStats);
             }
+
+            const tId = localState.meta?.tournamentId || localState.tournamentId || "";
+            if (tId && tournamentsData[tId]) {
+                const hG = type === "goal" && side === "home" ? (Number(localState.stats?.home?.goals) || 0) + 1 : (Number(localState.stats?.home?.goals) || 0);
+                const aG = type === "goal" && side === "away" ? (Number(localState.stats?.away?.goals) || 0) + 1 : (Number(localState.stats?.away?.goals) || 0);
+                scheduleFixtureAndStandingsSync(hG, aG);
+            }
         };
 
         document.getElementById('btn-undo-last-event')?.addEventListener('click', () => {
@@ -1491,8 +1727,8 @@
 
             const preferred = prev && tournamentsData[prev]
                 ? prev
-                : (localState.tournamentId && tournamentsData[localState.tournamentId]
-                    ? localState.tournamentId
+                : ((localState.meta?.tournamentId || localState.tournamentId) && tournamentsData[localState.meta?.tournamentId || localState.tournamentId]
+                    ? (localState.meta?.tournamentId || localState.tournamentId)
                     : (document.getElementById('standings-tournament-select')?.value || document.getElementById('draw-tournament-select')?.value || ""));
 
             if (preferred && tournamentsData[preferred]) {
@@ -1529,6 +1765,7 @@
                 renderTournaments();
                 refreshTournamentSelects();
                 syncOverlayTournamentSelect();
+                refreshDrawnFixturesPicker();
                 renderDrawBoard();
                 renderStandingsBoard();
                 updateTournamentOverlayButtonLabels();
@@ -1554,8 +1791,10 @@
 
         function updateLiveStatusBadges() {
             const tId = localState.meta?.tournamentId || localState.tournamentId || "";
+            const fxId = localState.meta?.fixtureId || localState.fixtureId || "";
             const tBadge = document.getElementById('live-tournament-badge');
-            const fBadge = document.getElementById('live-finished-badge');
+            const fBadge = document.getElementById('live-fixture-badge');
+            const endBadge = document.getElementById('live-finished-badge');
 
             if (tBadge) {
                 if (tId && tournamentsData[tId]) {
@@ -1567,7 +1806,19 @@
             }
 
             if (fBadge) {
-                fBadge.style.display = localState.finished ? "inline-block" : "none";
+                if (fxId && tId && tournamentsData[tId]) {
+                    const fixtures = Array.isArray(tournamentsData[tId].fixtures) ? tournamentsData[tId].fixtures : Object.values(tournamentsData[tId].fixtures || {});
+                    const fx = fixtures.find(item => String(item.id) === String(fxId));
+                    const labelStage = fx ? (fx.round || fx.stage || "") : (localState.roundLabel || "");
+                    fBadge.textContent = `⚔️ Confronto Sorteado${labelStage ? ` • ${labelStage}` : ""}`;
+                    fBadge.style.display = "inline-block";
+                } else {
+                    fBadge.style.display = "none";
+                }
+            }
+
+            if (endBadge) {
+                endBadge.style.display = localState.finished ? "inline-block" : "none";
             }
         }
 
@@ -1575,6 +1826,9 @@
             if (!confirm("Encerrar esta partida, ativar tela de Fim de Jogo e atualizar o campeonato?")) return;
 
             const finishedAt = Date.now();
+            const hGoals = Number(document.getElementById('val-home-goals').textContent) || 0;
+            const aGoals = Number(document.getElementById('val-away-goals').textContent) || 0;
+
             await update(ref(db, `matches/${matchId}`), {
                 finished: true,
                 finishedAt,
@@ -1583,34 +1837,8 @@
             });
 
             const tournId = localState.meta?.tournamentId || localState.tournamentId || "";
-            const fixtureId = localState.meta?.fixtureId || "";
-
             if (tournId && tournamentsData[tournId]) {
-                const updatesPayload = { updatedAt: finishedAt };
-                if (fixtureId) {
-                    const currentFixtures = tournamentsData[tournId].fixtures || [];
-                    updatesPayload.fixtures = applyMatchResultToFixtures(currentFixtures, fixtureId, {
-                        ...localState,
-                        stats: {
-                            home: { goals: Number(document.getElementById('val-home-goals').textContent) || 0 },
-                            away: { goals: Number(document.getElementById('val-away-goals').textContent) || 0 }
-                        }
-                    });
-                }
-                const consolidated = consolidateTournamentScorersAndCards(tournId, playersData, teamsData, {
-                    ...matchesData,
-                    [matchId]: {
-                        ...localState,
-                        finished: true,
-                        finishedAt
-                    }
-                });
-                updatesPayload.consolidatedStats = {
-                    scorers: consolidated.scorers,
-                    cards: consolidated.cards,
-                    updatedAt: finishedAt
-                };
-                await update(ref(db, `tournaments/${tournId}`), updatesPayload);
+                syncLiveScoreToTournamentFixtureAndConsolidate(hGoals, aGoals, true);
                 alert("Partida encerrada e dados consolidados no campeonato!");
             } else {
                 alert("Partida encerrada no placar ao vivo!");
@@ -1699,30 +1927,38 @@
 
         document.getElementById('standings-tournament-select')?.addEventListener('change', renderStandingsBoard);
 
-        document.getElementById('btn-toggle-standings-overlay')?.addEventListener('click', () => {
-            const tid = document.getElementById('overlay-tournament-select')?.value;
+        function toggleStandingsOverlayForTournament(tid) {
             if (!tid || !tournamentsData[tid]) return alert("Selecione um campeonato.");
             const current = Boolean(tournamentsData[tid].showStandingsOverlay);
             set(ref(db, 'activeStandingsTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 showStandingsOverlay: !current
             });
+        }
+
+        document.getElementById('btn-toggle-standings-overlay')?.addEventListener('click', () => {
+            toggleStandingsOverlayForTournament(document.getElementById('overlay-tournament-select')?.value);
+        });
+
+        document.getElementById('btn-draw-tab-toggle-standings')?.addEventListener('click', () => {
+            toggleStandingsOverlayForTournament(document.getElementById('draw-tournament-select')?.value);
         });
 
         function refreshTournamentSelects() {
-            ['team-tournament', 'match-tournament-select', 'draw-tournament-select', 'overlay-tournament-select'].forEach(id => {
+            ['team-tournament', 'match-tournament-select', 'draw-tournament-select', 'overlay-tournament-select', 'live-fixture-tournament-select'].forEach(id => {
                 const sel = document.getElementById(id);
                 if (!sel) return;
                 const prev = sel.value;
                 sel.innerHTML = id === 'match-tournament-select'
                     ? '<option value="">Avulso / Sem campeonato</option>'
-                    : ((id === 'draw-tournament-select' || id === 'overlay-tournament-select') ? '' : '<option value="">Sem vínculo</option>');
+                    : ((id === 'draw-tournament-select' || id === 'overlay-tournament-select' || id === 'live-fixture-tournament-select') ? '' : '<option value="">Sem vínculo</option>');
                 Object.entries(tournamentsData).forEach(([tid, t]) => {
                     sel.options.add(new Option(`${t.name} (${t.season || '2026'})`, tid));
                 });
                 if (prev && tournamentsData[prev]) sel.value = prev;
             });
             refreshTeamSelects(document.getElementById('match-tournament-select').value);
+            refreshDrawnFixturesPicker();
             if (document.getElementById('draw-tournament-select').value) {
                 renderDrawBoard();
             }
@@ -1878,6 +2114,7 @@
                 if (t.groupCount) document.getElementById('draw-group-count').value = String(t.groupCount);
                 document.getElementById('draw-double-leg').value = t.legMode === "double" ? "true" : "false";
                 if (t.drawType) document.getElementById('draw-type-select').value = t.drawType;
+                if (t.drawStageLabel) document.getElementById('draw-stage-label-select').value = t.drawStageLabel;
             }
             renderDrawBoard();
         });
@@ -1892,6 +2129,17 @@
             });
         });
 
+        document.getElementById('draw-stage-label-select')?.addEventListener('change', () => {
+            const tid = document.getElementById('draw-tournament-select').value;
+            if (!tid || !tournamentsData[tid]) return;
+            const stageLabel = document.getElementById('draw-stage-label-select').value;
+            set(ref(db, 'activeDrawTournamentId'), tid);
+            update(ref(db, `tournaments/${tid}`), {
+                drawStageLabel: stageLabel,
+                lastDrawAt: Date.now()
+            });
+        });
+
         function getTeamsForTournament(tid) {
             return Object.entries(teamsData)
                 .filter(([, tm]) => tm.tournamentId === tid)
@@ -1900,23 +2148,34 @@
 
         const groupLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
-        document.getElementById('btn-toggle-draw-overlay').addEventListener('click', () => {
-            const tid = document.getElementById('overlay-tournament-select')?.value;
+        function toggleDrawOverlayForTournament(tid, forceShow = null) {
             if (!tid || !tournamentsData[tid]) return alert("Selecione um campeonato.");
             const current = Boolean(tournamentsData[tid].showOverlay);
-            const drawTypeVal = tournamentsData[tid].drawType || document.getElementById('draw-type-select')?.value || "sistema";
+            const nextShow = forceShow !== null ? Boolean(forceShow) : !current;
+            const drawTypeVal = document.getElementById('draw-type-select')?.value || tournamentsData[tid].drawType || "sistema";
+            const drawStageLabel = document.getElementById('draw-stage-label-select')?.value || tournamentsData[tid].drawStageLabel || "Sorteio";
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
-                showOverlay: !current,
-                drawType: drawTypeVal
+                showOverlay: nextShow,
+                drawType: drawTypeVal,
+                drawStageLabel,
+                lastDrawAt: Date.now()
             });
+        }
+
+        document.getElementById('btn-toggle-draw-overlay').addEventListener('click', () => {
+            toggleDrawOverlayForTournament(document.getElementById('overlay-tournament-select')?.value);
+        });
+
+        document.getElementById('btn-draw-tab-toggle-overlay')?.addEventListener('click', () => {
+            toggleDrawOverlayForTournament(document.getElementById('draw-tournament-select')?.value);
         });
 
         document.getElementById('btn-clear-groups').addEventListener('click', () => {
             const tid = document.getElementById('draw-tournament-select').value;
             if (!tid) return;
             if (confirm("Limpar todos os grupos deste campeonato?")) {
-                update(ref(db, `tournaments/${tid}`), { groups: {} });
+                update(ref(db, `tournaments/${tid}`), { groups: {}, analogLastPick: null });
             }
         });
 
@@ -1927,11 +2186,21 @@
 
             const groupCount = parseInt(document.getElementById('draw-group-count').value, 10) || (t.groupCount || 4);
             const groups = assignTeamToGroup(t.groups || {}, { id: teamId, ...tm }, targetGroup, groupCount);
+            const stageLabel = document.getElementById('draw-stage-label-select')?.value || t.drawStageLabel || "Sorteio Analógico • Bolinhas e Grupos";
 
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 drawType: "analogico",
+                drawStageLabel: stageLabel,
                 groups,
+                analogLastPick: {
+                    teamId,
+                    teamName: tm.name,
+                    teamShort: tm.shortName || "",
+                    teamLogo: tm.logoUrl || "",
+                    group: targetGroup || "REMOVIDO",
+                    updatedAt: Date.now()
+                },
                 lastDrawAt: Date.now()
             });
         };
@@ -1999,10 +2268,12 @@
 
             const groupCount = parseInt(document.getElementById('draw-group-count').value, 10) || 4;
             const groups = buildGroups(teams, groupCount, true);
+            const stageLabel = document.getElementById('draw-stage-label-select')?.value || "Grupos Definidos";
 
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 drawType: "sistema",
+                drawStageLabel: stageLabel,
                 groups,
                 lastDrawAt: Date.now()
             });
@@ -2027,13 +2298,15 @@
                 const { byGroup } = calculateTournamentStandings(tid, t, teamsData, matchesData);
                 const sourceGroups = Object.keys(byGroup).length ? byGroup : t.groups;
                 fixtures = generateOlympicCrossover(sourceGroups, doubleLeg);
-            
             } else {
                 fixtures = generateKnockoutBracket(teams, mode, doubleLeg);
             }
 
+            const firstStage = fixtures[0]?.round || fixtures[0]?.stage || document.getElementById('draw-stage-label-select')?.value || "Confrontos";
+            set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 bracketMode: mode,
+                drawStageLabel: firstStage,
                 fixtures,
                 lastBracketAt: Date.now()
             });
@@ -2135,7 +2408,9 @@
             }
 
             const updatedFixtures = [...fixtures, ...created];
+            set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
+                drawStageLabel: nextStageName,
                 fixtures: updatedFixtures,
                 lastBracketAt: Date.now()
             });
@@ -2172,6 +2447,8 @@
             const groupsContainer = document.getElementById('draw-groups-container');
             const fixturesTbody = document.getElementById('draw-fixtures-tbody');
             const analogContainer = document.getElementById('analog-teams-list');
+            const statusTextEl = document.getElementById('draw-overlay-status-text');
+            const lastPickEl = document.getElementById('analog-last-pick-banner');
 
             if (!tid || !tournamentsData[tid]) {
                 groupsContainer.innerHTML = '<span style="color: var(--texto-mutado);">Selecione um campeonato.</span>';
@@ -2179,10 +2456,26 @@
                 if (analogContainer) {
                     analogContainer.innerHTML = '<span style="color: var(--texto-mutado);">Selecione um campeonato.</span>';
                 }
+                if (statusTextEl) statusTextEl.textContent = "Status: Oculto";
+                if (lastPickEl) lastPickEl.textContent = "";
                 return;
             }
 
             const t = tournamentsData[tid];
+            if (statusTextEl) {
+                const isOn = Boolean(t.showOverlay);
+                const stageLbl = t.drawStageLabel || "Sorteio";
+                statusTextEl.textContent = `Status: ${isOn ? "AO VIVO NO OBS" : "Oculto"} • Etapa: ${stageLbl}`;
+                statusTextEl.style.color = isOn ? "var(--sucesso)" : "var(--texto-mutado)";
+            }
+            if (lastPickEl) {
+                if (t.analogLastPick && t.analogLastPick.teamName) {
+                    lastPickEl.textContent = `🎱 Última marcação analógica: ${t.analogLastPick.teamName} → ${t.analogLastPick.group === "REMOVIDO" ? "Removido do grupo" : `Grupo ${t.analogLastPick.group}`}`;
+                } else {
+                    lastPickEl.textContent = "";
+                }
+            }
+
             renderAnalogDrawControls(tid, t);
 
             const groups = t.groups || {};
@@ -2241,14 +2534,25 @@
             const designCfg = localState.config.design;
             const newMatchKey = `${tid}_${fx.id}`.replace(/[^a-zA-Z0-9_-]/g, "_");
 
-            const payload = buildLiveMatchPayload(fx, homeTeam, awayTeam, designCfg, {
+            const payload = {
+                ...buildLiveMatchPayload(fx, homeTeam, awayTeam, designCfg, {
+                    tournamentId: tid,
+                    tournamentName: t.name
+                }),
                 tournamentId: tid,
-                tournamentName: t.name
-            });
+                fixtureId: fx.id
+            };
 
             set(ref(db, `matches/${newMatchKey}`), payload);
             set(ref(db, 'activeMatchId'), newMatchKey);
             matchId = newMatchKey;
+            document.getElementById('match-id-new').value = newMatchKey;
+            const tSel = document.getElementById('live-fixture-tournament-select');
+            if (tSel && tournamentsData[tid]) tSel.value = tid;
+            refreshDrawnFixturesPicker();
+            const fSel = document.getElementById('live-drawn-fixture-select');
+            if (fSel) fSel.value = fx.id;
+            connectToMatch();
             alert(`Confronto enviado para o jogo ao vivo (${newMatchKey})!`);
         };
 
@@ -2488,6 +2792,11 @@
         window.changeStat = function(team, stat, val) {
             const newVal = Math.max(0, (localState.stats[team][stat] || 0) + val);
             update(ref(db, `matches/${matchId}/stats/${team}`), { [stat]: newVal });
+            if (stat === "goals") {
+                const nextHome = team === "home" ? newVal : (Number(localState.stats?.home?.goals) || 0);
+                const nextAway = team === "away" ? newVal : (Number(localState.stats?.away?.goals) || 0);
+                scheduleFixtureAndStandingsSync(nextHome, nextAway);
+            }
         };
 
         function populateSubSelects(side) {
@@ -2624,9 +2933,10 @@
             const activeMatchLabel = document.getElementById('overlays-active-match-label');
             if (activeMatchLabel) activeMatchLabel.textContent = matchId;
 
-            const activeTourId = localState.tournamentId || "";
+            const activeTourId = localState.meta?.tournamentId || localState.tournamentId || "";
             document.getElementById('match-tournament-select').value = activeTourId;
             refreshTeamSelects(activeTourId);
+            refreshDrawnFixturesPicker();
             document.getElementById('match-round-label').value = localState.roundLabel || "";
 
             document.getElementById('home-name').value = localState.config.home.name || "";
