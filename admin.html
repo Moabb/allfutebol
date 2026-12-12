@@ -609,13 +609,13 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
                     <h3 style="margin:0;">🎲 Motor de Sorteio por Etapa, Grupos e Chaveamentos</h3>
                     <span class="badge badge-info" id="dr-active-stage-badge" style="font-size:12px; padding:5px 10px;">
-                        Etapa Selecionada: 1. Sorteio de Grupos
+                        Etapa Selecionada: —
                     </span>
                 </div>
 
                 <div class="summary-banner" style="border-left-color: var(--primary); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
                     <span id="dr-locked-notice">
-                        🔒 As regras deste sorteio vêm da aba <strong>Campeonatos</strong> e ficam travadas aqui para evitar divergências.
+                        🔒 As fases e regras deste sorteio são geradas de acordo com a configuração escolhida na aba <strong>Campeonatos</strong>.
                     </span>
                     <button type="button" class="btn-sm btn-warning" id="btn-go-tourns-from-draw">🏆 Editar Regras em Campeonatos</button>
                 </div>
@@ -626,15 +626,8 @@
                         <select id="dr-tourn"></select>
                     </div>
                     <div class="field">
-                        <label>Etapa / Fase a Sortear ou Gerar (Escolha do Organizador)</label>
-                        <select id="dr-stage">
-                            <option value="groups">1. Sorteio de Grupos</option>
-                            <option value="stage_matches">2. Confrontos da Fase Atual</option>
-                            <option value="r16">3. Mata-Mata • Oitavas de Final</option>
-                            <option value="qf">4. Mata-Mata • Quartas de Final</option>
-                            <option value="sf">5. Mata-Mata • Semifinal</option>
-                            <option value="f">6. Mata-Mata • Final</option>
-                        </select>
+                        <label>Fase / Etapa a Sortear (Conforme Campeonato)</label>
+                        <select id="dr-stage"></select>
                     </div>
                     <div class="field">
                         <label>Cenário / Modo do Sorteio (Definido no Campeonato)</label>
@@ -647,17 +640,7 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>Qtd. de Grupos (Definido no Campeonato)</label>
-                        <select id="dr-groups" disabled>
-                            <option value="1">1 Grupo</option>
-                            <option value="2">2 Grupos</option>
-                            <option value="4" selected>4 Grupos</option>
-                            <option value="6">6 Grupos</option>
-                            <option value="8">8 Grupos</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label>Formato do Confronto na Etapa (Definido no Campeonato)</label>
+                        <label>Formato do Confronto na Fase (Definido no Campeonato)</label>
                         <select id="dr-double" disabled>
                             <option value="false">Jogo Único (1 Jogo)</option>
                             <option value="true">Ida e Volta (2 Jogos)</option>
@@ -670,7 +653,7 @@
                 <div class="actions">
                     <button type="button" id="btn-dr-groups" class="btn-warning">🎲 Sortear Grupos (Automático)</button>
                     <button type="button" id="btn-dr-clear-groups" class="btn-muted">🗑️ Limpar Grupos</button>
-                    <button type="button" id="btn-dr-fixtures" class="btn-success">🏆 Gerar Confrontos da Etapa</button>
+                    <button type="button" id="btn-dr-fixtures" class="btn-success">🏆 Gerar Confrontos da Fase</button>
                     <button type="button" id="btn-dr-next">⏭️ Avançar Próxima Fase</button>
                     <button type="button" id="btn-dr-sync-live" class="btn-sm btn-muted">📡 Marcar Etapa para Transmissão</button>
                 </div>
@@ -679,9 +662,9 @@
 
                 <div class="manual-draw-box">
                     <h4 style="color: var(--warning); margin-bottom: 6px;">
-                        🎱 Sorteio Manual / Analógico — <span id="dr-manual-stage-label">1. Sorteio de Grupos</span>
+                        🎱 Sorteio Manual / Analógico — <span id="dr-manual-stage-label">—</span>
                     </h4>
-                    <p class="hint">Vincule ou remova cada time manualmente no grupo desejado para a etapa selecionada. A atualização é gravada em tempo real no Firebase.</p>
+                    <p class="hint">Vincule ou remova cada time manualmente no grupo desejado para a fase selecionada. A atualização é gravada em tempo real no Firebase.</p>
                     <div id="dr-manual-list"></div>
                 </div>
             </div>
@@ -782,6 +765,11 @@
                 btn.classList.add("active");
                 document.getElementById(btn.dataset.panel).classList.add("active");
             });
+        });
+
+        document.getElementById("btn-go-tourns-from-draw").addEventListener("click", () => {
+            document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.panel === "p-tourns"));
+            document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "p-tourns"));
         });
 
         function renderTurnstileIfNeeded() {
@@ -944,6 +932,7 @@
                 tournamentsData = s.val() || {};
                 renderTourns();
                 syncSelects();
+                applyTournamentDefaultsToDraw(document.getElementById("dr-tourn").value);
                 renderTeams();
                 renderPlayers();
                 renderDraw();
@@ -953,6 +942,7 @@
                 teamsData = s.val() || {};
                 renderTeams();
                 syncSelects();
+                applyTournamentDefaultsToDraw(document.getElementById("dr-tourn").value);
                 renderPlayers();
                 renderDraw();
             });
@@ -1513,19 +1503,96 @@
             if (confirm("Excluir registro?")) remove(ref(db, `${path}/${id}`));
         };
 
+        function buildAllowedStagesForTournament(t) {
+            if (!t) {
+                return [
+                    { value: "groups", label: "1. Sorteio de Grupos" },
+                    { value: "stage_matches", label: "2. Confrontos da Fase Atual" }
+                ];
+            }
+
+            const format = t.format || "grupos_mata_mata";
+            const ko = t.knockout || {};
+            const stages = [];
+
+            if (format !== "mata_mata") {
+                stages.push({ value: "groups", label: "1. Sorteio de Grupos" });
+                stages.push({ value: "stage_matches", label: "2. Confrontos da Fase Atual" });
+            }
+
+            if (format !== "pontos_corridos") {
+                const koOptions = [
+                    { key: "r16", label: "Mata-Mata • Oitavas de Final" },
+                    { key: "qf", label: "Mata-Mata • Quartas de Final" },
+                    { key: "sf", label: "Mata-Mata • Semifinal" },
+                    { key: "f", label: "Mata-Mata • Final" }
+                ];
+                koOptions.forEach(item => {
+                    const legCfg = ko[item.key] || (item.key === "f" ? "single" : "double");
+                    if (legCfg !== "none") {
+                        stages.push({ value: item.key, label: item.label });
+                    }
+                });
+            }
+
+            if (!stages.length) {
+                stages.push({ value: "f", label: "Final" });
+            }
+
+            return stages;
+        }
+
+        function updateStageIndicator() {
+            const stageEl = document.getElementById("dr-stage");
+            const stageText = stageEl.options[stageEl.selectedIndex]?.textContent || stageEl.value || "—";
+            document.getElementById("dr-active-stage-badge").textContent = `Etapa Selecionada: ${stageText}`;
+            document.getElementById("dr-manual-stage-label").textContent = stageText;
+        }
+
         function applyTournamentDefaultsToDraw(tid) {
             const t = tournamentsData[tid];
-            if (!t) return;
-            if (t.groupCount) document.getElementById("dr-groups").value = String(t.groupCount);
-            if (t.bracketMode) document.getElementById("dr-mode").value = t.bracketMode;
+            const stageSel = document.getElementById("dr-stage");
+            const prevStage = stageSel.value;
 
-            const stageVal = document.getElementById("dr-stage").value;
+            if (!t) {
+                stageSel.innerHTML = "";
+                updateStageIndicator();
+                return;
+            }
+
+            const allowedStages = buildAllowedStagesForTournament(t);
+            stageSel.innerHTML = "";
+            allowedStages.forEach(st => stageSel.options.add(new Option(st.label, st.value)));
+
+            const savedStage = t.broadcastDraw?.currentStage;
+            if (prevStage && allowedStages.some(s => s.value === prevStage)) {
+                stageSel.value = prevStage;
+            } else if (savedStage && allowedStages.some(s => s.value === savedStage)) {
+                stageSel.value = savedStage;
+            } else if (allowedStages.length) {
+                stageSel.value = allowedStages[0].value;
+            }
+
+            if (t.bracketMode) {
+                document.getElementById("dr-mode").value = t.bracketMode;
+            }
+
+            const stageVal = stageSel.value;
             const ko = t.knockout || {};
             if (stageVal === "groups" || stageVal === "stage_matches") {
                 document.getElementById("dr-double").value = String((t.groupLeg || t.legMode) === "double");
             } else if (ko[stageVal] === "double" || ko[stageVal] === "single") {
                 document.getElementById("dr-double").value = String(ko[stageVal] === "double");
+            } else {
+                document.getElementById("dr-double").value = String((t.groupLeg || t.legMode) === "double");
             }
+
+            const hasGroups = t.format !== "mata_mata";
+            document.getElementById("btn-dr-groups").style.display = hasGroups ? "inline-flex" : "none";
+            document.getElementById("btn-dr-clear-groups").style.display = hasGroups ? "inline-flex" : "none";
+            document.querySelector(".manual-draw-box").style.display = hasGroups ? "block" : "none";
+
+            updateStageIndicator();
         }
 
         document.getElementById("dr-tourn").addEventListener("change", () => {
@@ -1536,7 +1603,6 @@
             applyTournamentDefaultsToDraw(document.getElementById("dr-tourn").value);
             renderDraw();
         });
-        document.getElementById("dr-groups").addEventListener("change", renderDraw);
 
         function getTTeams(tid) {
             return Object.entries(teamsData)
@@ -1600,8 +1666,9 @@
         document.getElementById("btn-dr-sync-live").addEventListener("click", async () => {
             const tid = document.getElementById("dr-tourn").value;
             if (!assertTournamentOwner(tid)) return;
+            const t = tournamentsData[tid] || {};
             const stage = document.getElementById("dr-stage").value;
-            const mode = document.getElementById("dr-mode").value;
+            const mode = t.bracketMode || document.getElementById("dr-mode").value;
             await commitDrawUpdate({
                 [`tournaments/${tid}/broadcastDraw`]: {
                     currentStage: stage,
@@ -1615,10 +1682,11 @@
         document.getElementById("btn-dr-groups").addEventListener("click", async () => {
             const tid = document.getElementById("dr-tourn").value;
             if (!assertTournamentOwner(tid)) return;
+            const t = tournamentsData[tid] || {};
             const teams = getTTeams(tid);
             if (teams.length < 2) return alert("Vincule pelo menos 2 times ao campeonato.");
-            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
-            const mode = document.getElementById("dr-mode").value;
+            const gCount = parseInt(t.groupCount, 10) || 4;
+            const mode = t.bracketMode || document.getElementById("dr-mode").value;
             const usePots = mode === "potes_direcionado";
             const groups = buildGroups(teams, gCount, true, usePots);
 
@@ -1669,8 +1737,9 @@
             const tm = teamsData[tmId];
             if (!tm || !isMine(tm)) return;
 
-            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
-            const mode = document.getElementById("dr-mode").value;
+            const t = tournamentsData[tid] || {};
+            const gCount = parseInt(t.groupCount, 10) || 4;
+            const mode = t.bracketMode || document.getElementById("dr-mode").value;
             const nextGroupVal = groupLetter || null;
 
             const nextTeams = getTTeams(tid).map(item =>
@@ -1699,8 +1768,8 @@
             if (!t || teams.length < 2) return alert("Selecione um campeonato com pelo menos 2 times.");
 
             const stage = document.getElementById("dr-stage").value;
-            const mode = document.getElementById("dr-mode").value;
-            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || t.groupCount || 4;
+            const mode = t.bracketMode || document.getElementById("dr-mode").value;
+            const gCount = parseInt(t.groupCount, 10) || 4;
             const dbl = document.getElementById("dr-double").value === "true";
             const activeGroups = t.groups || rebuildGroupsFromTeams(teams, gCount);
 
@@ -1812,7 +1881,7 @@
 
             const t = tournamentsData[tid];
             const teams = getTTeams(tid);
-            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || t.groupCount || 4;
+            const gCount = parseInt(t.groupCount, 10) || 4;
             const letters = ["A", "B", "C", "D", "E", "F", "G", "H"].slice(0, gCount);
             const pts = t.points || { win: 3, draw: 1, loss: 0 };
 
@@ -1876,3 +1945,4 @@
     </script>
 </body>
 </html>
+```[cite: 20]
