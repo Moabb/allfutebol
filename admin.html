@@ -118,10 +118,20 @@
         }
 
         .card h3 { margin-bottom: 14px; color: var(--warning); font-size: 17px; }
+        .card h4 { margin: 14px 0 10px; color: #93c5fd; font-size: 14px; text-transform: uppercase; letter-spacing: 0.4px; }
+
+        .sub-box {
+            background: #111827;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 14px;
+            margin-top: 12px;
+            margin-bottom: 14px;
+        }
 
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 14px;
         }
 
@@ -168,6 +178,22 @@
         .crest {
             width: 28px; height: 28px; object-fit: contain;
             border-radius: 4px; background: rgba(255,255,255,0.06); padding: 2px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
+            background: #334155;
+            color: #e2e8f0;
+        }
+
+        .badge-info {
+            background: rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+            border: 1px solid rgba(59, 130, 246, 0.4);
         }
 
         .groups-grid {
@@ -228,7 +254,16 @@
         }
 
         .score-in { width: 54px; text-align: center; padding: 5px; font-weight: 800; }
-        .hint { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+        .hint { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.45; }
+        .summary-banner {
+            background: #111827;
+            border-left: 4px solid var(--success);
+            border-radius: 6px;
+            padding: 10px 14px;
+            font-size: 12px;
+            color: #cbd5e1;
+            margin: 10px 0 14px;
+        }
     </style>
 </head>
 <body>
@@ -291,53 +326,138 @@
         <!-- CAMPEONATOS -->
         <div id="p-tourns" class="panel active">
             <div class="card">
-                <h3>Criar / Editar Campeonato</h3>
+                <h3>Criar / Editar Campeonato &amp; Regras da Competição</h3>
+                <p class="hint">Defina como o campeonato será disputado. Os sorteios, etapas e opções exibidas na transmissão seguirão exatamente estas configurações.</p>
                 <input type="hidden" id="t-id">
+
+                <h4>1. Identificação e Estrutura Geral</h4>
                 <div class="grid">
                     <div class="field">
                         <label>Nome do Campeonato</label>
-                        <input type="text" id="t-name" placeholder="Ex: Copa Municipal 2026">
+                        <input type="text" id="t-name" placeholder="Ex: Copa Regional 2026">
                     </div>
                     <div class="field">
                         <label>Temporada / Ano</label>
                         <input type="text" id="t-season" value="2026">
                     </div>
                     <div class="field">
-                        <label>Formato</label>
+                        <label>Qtd. de Times Participantes</label>
+                        <input type="number" id="t-team-count" min="2" max="128" value="24">
+                    </div>
+                    <div class="field">
+                        <label>Formato do Campeonato</label>
                         <select id="t-format">
                             <option value="pontos_corridos">Pontos Corridos</option>
-                            <option value="mata_mata">Mata-Mata</option>
-                            <option value="misto">Misto (Grupos + Mata-Mata)</option>
+                            <option value="pontos_corridos_mata_mata">Pontos Corridos + Mata-Mata</option>
+                            <option value="grupos_mata_mata" selected>Grupos (Pontos Corridos) + Mata-Mata</option>
+                            <option value="mata_mata">Mata-Mata Direto</option>
                         </select>
                     </div>
                     <div class="field">
-                        <label>Modelo de Chaveamento</label>
+                        <label>Cenário / Modelo de Chaveamento</label>
                         <select id="t-mode">
                             <option value="sorteio_livre">Sorteio Livre / Aleatório</option>
-                            <option value="potes_direcionado">Direcionado por Potes</option>
-                            <option value="cruzamento_olimpico">Cruzamento Olímpico</option>
+                            <option value="potes_direcionado">Direcionado por Potes / Cabeças de Chave</option>
+                            <option value="cruzamento_olimpico">Cruzamento Olímpico (Grupos)</option>
                             <option value="espelhado">Chaveamento Espelhado</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label>Qtd. de Grupos</label>
-                        <select id="t-groups">
-                            <option value="2">2 Grupos</option>
-                            <option value="4" selected>4 Grupos</option>
-                            <option value="8">8 Grupos</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label>Confronto</label>
-                        <select id="t-leg">
-                            <option value="single">Jogo Único</option>
-                            <option value="double">Ida e Volta</option>
+                            <option value="melhores_gerais">Classificados por Campanha Geral</option>
                         </select>
                     </div>
                 </div>
+
+                <div class="sub-box" id="t-group-rules-box">
+                    <h4>2. Regras da Fase de Grupos / Pontos Corridos</h4>
+                    <div class="grid">
+                        <div class="field">
+                            <label>Qtd. de Grupos</label>
+                            <select id="t-groups">
+                                <option value="1">1 Grupo (Tabela Única)</option>
+                                <option value="2">2 Grupos</option>
+                                <option value="4">4 Grupos</option>
+                                <option value="6">6 Grupos</option>
+                                <option value="8" selected>8 Grupos</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Turno nos Grupos / Pontos Corridos</label>
+                            <select id="t-group-leg">
+                                <option value="single" selected>Turno Único (Jogam entre si 1x)</option>
+                                <option value="double">Ida e Volta (2 Jogos entre si)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Classificados para o Mata-Mata</label>
+                            <select id="t-qualifiers">
+                                <option value="0">Nenhum (Apenas Pontos Corridos)</option>
+                                <option value="16" selected>16 Melhores Colocados</option>
+                                <option value="8">8 Melhores Colocados</option>
+                                <option value="4">4 Melhores Colocados</option>
+                                <option value="top2_group">2 Melhores de Cada Grupo</option>
+                                <option value="top1_group">1º Colocado de Cada Grupo</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Pontos (Vitória / Empate / Derrota)</label>
+                            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+                                <input type="number" id="t-pts-win" value="3" min="0" title="Pontos por vitória">
+                                <input type="number" id="t-pts-draw" value="1" min="0" title="Pontos por empate">
+                                <input type="number" id="t-pts-loss" value="0" min="0" title="Pontos por derrota">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label>Critérios de Desempate</label>
+                            <select id="t-tiebreaker">
+                                <option value="pts_v_sg_gp_cv_ca" selected>Pontos → Vitórias → Saldo Gols → Gols Pró → Vermelhos → Amarelos</option>
+                                <option value="pts_sg_gp_v_cv_ca">Pontos → Saldo Gols → Gols Pró → Vitórias → Vermelhos → Amarelos</option>
+                                <option value="pts_v_cd_sg_gp_cv_ca">Pontos → Vitórias → Confronto Direto → Saldo → Gols → Cartões</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sub-box" id="t-knockout-rules-box">
+                    <h4>3. Formato de Cada Fase do Mata-Mata</h4>
+                    <p class="hint">Escolha se cada fase eliminatória terá 1 jogo único ou 2 jogos (ida e volta), ou se não será utilizada.</p>
+                    <div class="grid">
+                        <div class="field">
+                            <label>Oitavas de Final</label>
+                            <select id="t-r16-leg">
+                                <option value="none">Não possui Oitavas</option>
+                                <option value="single">Jogo Único (1 Jogo)</option>
+                                <option value="double" selected>2 Jogos (Ida e Volta)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Quartas de Final</label>
+                            <select id="t-qf-leg">
+                                <option value="none">Não possui Quartas</option>
+                                <option value="single">Jogo Único (1 Jogo)</option>
+                                <option value="double" selected>2 Jogos (Ida e Volta)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Semifinal</label>
+                            <select id="t-sf-leg">
+                                <option value="none">Não possui Semifinal</option>
+                                <option value="single">Jogo Único (1 Jogo)</option>
+                                <option value="double" selected>2 Jogos (Ida e Volta)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Final</label>
+                            <select id="t-f-leg">
+                                <option value="single" selected>Jogo Único (1 Jogo)</option>
+                                <option value="double">2 Jogos (Ida e Volta)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="t-config-preview" class="summary-banner"></div>
+
                 <div class="actions">
-                    <button id="btn-save-t" class="btn-success">💾 Salvar Campeonato</button>
-                    <button id="btn-clear-t" class="btn-muted">Limpar</button>
+                    <button type="button" id="btn-save-t" class="btn-success">💾 Salvar Campeonato</button>
+                    <button type="button" id="btn-clear-t" class="btn-muted">Limpar</button>
                 </div>
             </div>
 
@@ -347,9 +467,9 @@
                     <thead>
                         <tr>
                             <th>Nome</th>
-                            <th>Temporada</th>
+                            <th>Times</th>
                             <th>Formato</th>
-                            <th>Tipo</th>
+                            <th>Fases / Mata-Mata</th>
                             <th>Ações</th>
                         </tr>
                     </thead>
@@ -403,8 +523,8 @@
                     </div>
                 </div>
                 <div class="actions">
-                    <button id="btn-save-tm" class="btn-success">💾 Salvar Time</button>
-                    <button id="btn-clear-tm" class="btn-muted">Limpar</button>
+                    <button type="button" id="btn-save-tm" class="btn-success">💾 Salvar Time</button>
+                    <button type="button" id="btn-clear-tm" class="btn-muted">Limpar</button>
                 </div>
             </div>
 
@@ -457,8 +577,8 @@
                     </div>
                 </div>
                 <div class="actions">
-                    <button id="btn-save-pl" class="btn-success">💾 Salvar Jogador</button>
-                    <button id="btn-clear-pl" class="btn-muted">Limpar</button>
+                    <button type="button" id="btn-save-pl" class="btn-success">💾 Salvar Jogador</button>
+                    <button type="button" id="btn-clear-pl" class="btn-muted">Limpar</button>
                     <input type="file" id="pl-import-file" accept=".txt,text/plain" style="display: none;">
                     <button type="button" id="btn-import-pl" class="btn-warning">📂 Importar Jogadores (.TXT)</button>
                 </div>
@@ -486,49 +606,67 @@
         <!-- SORTEIO & CONFRONTOS -->
         <div id="p-draw" class="panel">
             <div class="card">
-                <h3>🎲 Motor de Sorteio, Grupos e Chaveamentos</h3>
+                <h3>🎲 Motor de Sorteio por Etapa, Grupos e Chaveamentos</h3>
                 <div class="grid">
                     <div class="field">
                         <label>Selecionar Campeonato</label>
                         <select id="dr-tourn"></select>
                     </div>
                     <div class="field">
-                        <label>Modo do Chaveamento / Mata-Mata</label>
+                        <label>Etapa / Sorteio a Realizar</label>
+                        <select id="dr-stage">
+                            <option value="groups">1. Sorteio de Grupos</option>
+                            <option value="stage_matches">2. Confrontos da Fase Atual</option>
+                            <option value="r16">3. Mata-Mata • Oitavas de Final</option>
+                            <option value="qf">4. Mata-Mata • Quartas de Final</option>
+                            <option value="sf">5. Mata-Mata • Semifinal</option>
+                            <option value="f">6. Mata-Mata • Final</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Cenário / Modo do Sorteio</label>
                         <select id="dr-mode">
                             <option value="sorteio_livre">Sorteio Livre / Aleatório</option>
                             <option value="potes_direcionado">Direcionado por Potes</option>
                             <option value="cruzamento_olimpico">Cruzamento Olímpico</option>
-                            <option value="espelhado">Espelhado</option>
+                            <option value="espelhado">Chaveamento Espelhado</option>
+                            <option value="melhores_gerais">Classificados por Campanha Geral</option>
                         </select>
                     </div>
                     <div class="field">
-                        <label>Qtd. de Grupos (se Misto / Grupos)</label>
+                        <label>Qtd. de Grupos</label>
                         <select id="dr-groups">
+                            <option value="1">1 Grupo</option>
                             <option value="2">2 Grupos</option>
                             <option value="4" selected>4 Grupos</option>
+                            <option value="6">6 Grupos</option>
                             <option value="8">8 Grupos</option>
                         </select>
                     </div>
                     <div class="field">
-                        <label>Ida e Volta?</label>
+                        <label>Formato do Confronto (Etapa)</label>
                         <select id="dr-double">
-                            <option value="false">Não (Jogo Único)</option>
-                            <option value="true">Sim (Ida e Volta)</option>
+                            <option value="false">Jogo Único (1 Jogo)</option>
+                            <option value="true">Ida e Volta (2 Jogos)</option>
                         </select>
                     </div>
                 </div>
+
+                <div id="dr-rule-info" class="summary-banner"></div>
+
                 <div class="actions">
-                    <button type="button" id="btn-dr-groups" class="btn-warning">🎲 Sortear Grupos (Sistema)</button>
+                    <button type="button" id="btn-dr-groups" class="btn-warning">🎲 Sortear Grupos (Automático)</button>
                     <button type="button" id="btn-dr-clear-groups" class="btn-muted">🗑️ Limpar Grupos</button>
-                    <button type="button" id="btn-dr-fixtures" class="btn-success">🏆 Gerar Confrontos / Chaveamento</button>
-                    <button type="button" id="btn-dr-next">⏭️ Gerar Próxima Fase (Mata-Mata)</button>
+                    <button type="button" id="btn-dr-fixtures" class="btn-success">🏆 Gerar Confrontos da Etapa</button>
+                    <button type="button" id="btn-dr-next">⏭️ Avançar Próxima Fase</button>
+                    <button type="button" id="btn-dr-sync-live" class="btn-sm btn-muted">📡 Marcar Etapa para Transmissão</button>
                 </div>
 
                 <div id="dr-groups-view" class="groups-grid"></div>
 
                 <div class="manual-draw-box">
-                    <h4 style="color: var(--warning); margin-bottom: 6px;">🎱 Sorteio Analógico (Marcar Grupo de Cada Time)</h4>
-                    <p class="hint">Selecione o grupo de cada time do campeonato selecionado. A atualização vai em tempo real para o Firebase.</p>
+                    <h4 style="color: var(--warning); margin-bottom: 6px;">🎱 Sorteio Manual / Analógico (Marcar Grupo de Cada Time)</h4>
+                    <p class="hint">Vincule ou remova cada time manualmente no grupo desejado. A atualização é gravada em tempo real no Firebase.</p>
                     <div id="dr-manual-list"></div>
                 </div>
             </div>
@@ -673,6 +811,7 @@
                 syncStarted = true;
                 startSync();
             }
+            updateTournamentFormVisibility();
         }
 
         document.getElementById("btn-resend-verif").addEventListener("click", async () => {
@@ -852,36 +991,154 @@
             renderPlayers();
         });
 
-        document.getElementById("btn-save-t").addEventListener("click", () => {
-            const name = document.getElementById("t-name").value.trim();
-            if (!name) return alert("Informe o nome do campeonato.");
+        function formatLegLabel(val) {
+            if (val === "double") return "2 Jogos (Ida e Volta)";
+            if (val === "single") return "Jogo Único";
+            return "Não";
+        }
+
+        function buildConfigSummaryText(cfg) {
+            const parts = [
+                `<strong>${cfg.teamCount} times</strong>`,
+                `Formato: <strong>${cfg.formatLabel}</strong>`,
+                `Cenário: <strong>${cfg.modeLabel}</strong>`
+            ];
+            if (cfg.hasGroupsOrLeague) {
+                const perGroup = cfg.groupCount > 0 ? ` (~${(cfg.teamCount / cfg.groupCount).toFixed(1).replace(".0", "")} times/grupo)` : "";
+                parts.push(`Grupos: <strong>${cfg.groupCount}${perGroup}</strong> (${cfg.groupLeg === "double" ? "Ida e Volta" : "Turno Único"})`);
+                parts.push(`Pontuação: <strong>${cfg.points.win}V / ${cfg.points.draw}E / ${cfg.points.loss}D</strong>`);
+            }
+            if (cfg.hasKnockout) {
+                const koStages = [];
+                if (cfg.knockout.r16 !== "none") koStages.push(`Oitavas (${formatLegLabel(cfg.knockout.r16)})`);
+                if (cfg.knockout.qf !== "none") koStages.push(`Quartas (${formatLegLabel(cfg.knockout.qf)})`);
+                if (cfg.knockout.sf !== "none") koStages.push(`Semi (${formatLegLabel(cfg.knockout.sf)})`);
+                koStages.push(`Final (${formatLegLabel(cfg.knockout.f)})`);
+                parts.push(`Mata-Mata: <strong>${koStages.join(" → ")}</strong>`);
+            }
+            return `Resumo do regulamento: ${parts.join(" • ")}`;
+        }
+
+        function readTournamentFormConfig() {
+            const format = document.getElementById("t-format").value;
+            const teamCount = Math.max(2, parseInt(document.getElementById("t-team-count").value, 10) || 24);
+            const groupCount = parseInt(document.getElementById("t-groups").value, 10) || 4;
+            const groupLeg = document.getElementById("t-group-leg").value;
+            const qualifiers = document.getElementById("t-qualifiers").value;
+            const tiebreaker = document.getElementById("t-tiebreaker").value;
+
+            const knockout = {
+                r16: document.getElementById("t-r16-leg").value,
+                qf: document.getElementById("t-qf-leg").value,
+                sf: document.getElementById("t-sf-leg").value,
+                f: document.getElementById("t-f-leg").value
+            };
+
+            const formatLabels = {
+                pontos_corridos: "Pontos Corridos",
+                pontos_corridos_mata_mata: "Pontos Corridos + Mata-Mata",
+                grupos_mata_mata: "Grupos (Pontos Corridos) + Mata-Mata",
+                mata_mata: "Mata-Mata Direto"
+            };
+
+            const modeLabels = {
+                sorteio_livre: "Sorteio Livre / Aleatório",
+                potes_direcionado: "Direcionado por Potes",
+                cruzamento_olimpico: "Cruzamento Olímpico",
+                espelhado: "Chaveamento Espelhado",
+                melhores_gerais: "Classificados por Campanha Geral"
+            };
+
+            const hasGroupsOrLeague = format !== "mata_mata";
+            const hasKnockout = format !== "pontos_corridos";
+
+            return {
+                name: document.getElementById("t-name").value.trim(),
+                season: document.getElementById("t-season").value.trim() || "2026",
+                teamCount,
+                format,
+                formatLabel: formatLabels[format] || format,
+                bracketMode: document.getElementById("t-mode").value,
+                modeLabel: modeLabels[document.getElementById("t-mode").value] || "",
+                groupCount,
+                groupLeg,
+                qualifiers,
+                points: {
+                    win: parseInt(document.getElementById("t-pts-win").value, 10) || 0,
+                    draw: parseInt(document.getElementById("t-pts-draw").value, 10) || 0,
+                    loss: parseInt(document.getElementById("t-pts-loss").value, 10) || 0
+                },
+                tiebreaker,
+                knockout,
+                hasGroupsOrLeague,
+                hasKnockout,
+                legMode: groupLeg
+            };
+        }
+
+        function updateTournamentFormVisibility() {
+            const cfg = readTournamentFormConfig();
+            document.getElementById("t-group-rules-box").style.display = cfg.hasGroupsOrLeague ? "block" : "none";
+            document.getElementById("t-knockout-rules-box").style.display = cfg.hasKnockout ? "block" : "none";
+            document.getElementById("t-config-preview").innerHTML = buildConfigSummaryText(cfg);
+        }
+
+        [
+            "t-team-count", "t-format", "t-mode", "t-groups", "t-group-leg",
+            "t-qualifiers", "t-pts-win", "t-pts-draw", "t-pts-loss",
+            "t-tiebreaker", "t-r16-leg", "t-qf-leg", "t-sf-leg", "t-f-leg"
+        ].forEach(id => {
+            document.getElementById(id).addEventListener("change", updateTournamentFormVisibility);
+            document.getElementById(id).addEventListener("input", updateTournamentFormVisibility);
+        });
+
+        updateTournamentFormVisibility();
+
+        document.getElementById("btn-save-t").addEventListener("click", async () => {
+            const cfg = readTournamentFormConfig();
+            if (!cfg.name) return alert("Informe o nome do campeonato.");
             const id = document.getElementById("t-id").value;
             const currentUser = auth.currentUser;
             if (!currentUser) return alert("Faça login novamente.");
 
             if (id && !assertTournamentOwner(id)) return;
 
-            const existingOwner = id ? tournamentsData[id]?.ownerUid : null;
+            const existing = id ? tournamentsData[id] : null;
             const payload = {
-                name,
-                season: document.getElementById("t-season").value.trim() || "2026",
-                format: document.getElementById("t-format").value,
-                bracketMode: document.getElementById("t-mode").value,
-                groupCount: parseInt(document.getElementById("t-groups").value, 10) || 4,
-                legMode: document.getElementById("t-leg").value,
-                ownerUid: existingOwner || currentUser.uid,
-                ownerEmail: tournamentsData[id]?.ownerEmail || currentUser.email || ""
+                name: cfg.name,
+                season: cfg.season,
+                teamCount: cfg.teamCount,
+                format: cfg.format,
+                bracketMode: cfg.bracketMode,
+                groupCount: cfg.groupCount,
+                groupLeg: cfg.groupLeg,
+                qualifiers: cfg.qualifiers,
+                points: cfg.points,
+                tiebreaker: cfg.tiebreaker,
+                knockout: cfg.knockout,
+                legMode: cfg.legMode,
+                ownerUid: existing?.ownerUid || currentUser.uid,
+                ownerEmail: existing?.ownerEmail || currentUser.email || "",
+                updatedAt: Date.now()
             };
 
-            if (id) update(ref(db, `tournaments/${id}`), payload);
-            else push(ref(db, "tournaments"), payload);
-            document.getElementById("t-id").value = "";
-            document.getElementById("t-name").value = "";
+            try {
+                if (id) await update(ref(db, `tournaments/${id}`), payload);
+                else await push(ref(db, "tournaments"), payload);
+                document.getElementById("t-id").value = "";
+                document.getElementById("t-name").value = "";
+                updateTournamentFormVisibility();
+                alert("Campeonato e configurações salvos com sucesso!");
+            } catch (err) {
+                console.error("Erro ao salvar campeonato:", err);
+                alert("Não foi possível salvar o campeonato no Firebase.");
+            }
         });
 
         document.getElementById("btn-clear-t").addEventListener("click", () => {
             document.getElementById("t-id").value = "";
             document.getElementById("t-name").value = "";
+            updateTournamentFormVisibility();
         });
 
         function renderTourns() {
@@ -891,31 +1148,57 @@
                 tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Você ainda não cadastrou nenhum campeonato.</td></tr>`;
                 return;
             }
-            tb.innerHTML = mine.map(([id, t]) => `
-                <tr>
-                    <td><strong>${t.name}</strong></td>
-                    <td>${t.season || "2026"}</td>
-                    <td>${t.format}</td>
-                    <td>${t.legMode === "double" ? "Ida e Volta" : "Jogo Único"}</td>
-                    <td class="actions">
-                        <a href="./index.html?tournamentId=${id}" target="_blank" class="btn btn-sm btn-muted">🌐 Público</a>
-                        <button class="btn-sm btn-warning" onclick="editT('${id}')">Editar</button>
-                        <button class="btn-sm btn-danger" onclick="deleteTournament('${id}')">Excluir</button>
-                    </td>
-                </tr>
-            `).join("");
+            tb.innerHTML = mine.map(([id, t]) => {
+                const ko = t.knockout || {};
+                const koResumo = t.format === "pontos_corridos"
+                    ? "Sem mata-mata"
+                    : [
+                        ko.r16 && ko.r16 !== "none" ? `8ªs(${ko.r16 === "double" ? "2J" : "1J"})` : "",
+                        ko.qf && ko.qf !== "none" ? `4ªs(${ko.qf === "double" ? "2J" : "1J"})` : "",
+                        ko.sf && ko.sf !== "none" ? `Semi(${ko.sf === "double" ? "2J" : "1J"})` : "",
+                        `Final(${ko.f === "double" ? "2J" : "1J"})`
+                    ].filter(Boolean).join(" • ");
+
+                return `
+                    <tr>
+                        <td><strong>${t.name}</strong> <span class="badge">${t.season || "2026"}</span></td>
+                        <td>${t.teamCount || 24} times</td>
+                        <td><span class="badge badge-info">${t.format || "pontos_corridos"}</span></td>
+                        <td style="font-size:12px;">${koResumo}</td>
+                        <td class="actions">
+                            <a href="./index.html?tournamentId=${id}" target="_blank" class="btn btn-sm btn-muted">🌐 Público</a>
+                            <button type="button" class="btn-sm btn-warning" onclick="editT('${id}')">Editar</button>
+                            <button type="button" class="btn-sm btn-danger" onclick="deleteTournament('${id}')">Excluir</button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
         }
 
         window.editT = (id) => {
             if (!assertTournamentOwner(id)) return;
             const t = tournamentsData[id];
+            const ko = t.knockout || {};
+            const pts = t.points || {};
+
             document.getElementById("t-id").value = id;
             document.getElementById("t-name").value = t.name || "";
             document.getElementById("t-season").value = t.season || "2026";
-            document.getElementById("t-format").value = t.format || "pontos_corridos";
+            document.getElementById("t-team-count").value = String(t.teamCount || 24);
+            document.getElementById("t-format").value = t.format || "grupos_mata_mata";
             document.getElementById("t-mode").value = t.bracketMode || "sorteio_livre";
             document.getElementById("t-groups").value = String(t.groupCount || 4);
-            document.getElementById("t-leg").value = t.legMode || "single";
+            document.getElementById("t-group-leg").value = t.groupLeg || t.legMode || "single";
+            document.getElementById("t-qualifiers").value = String(t.qualifiers ?? "16");
+            document.getElementById("t-pts-win").value = String(pts.win ?? 3);
+            document.getElementById("t-pts-draw").value = String(pts.draw ?? 1);
+            document.getElementById("t-pts-loss").value = String(pts.loss ?? 0);
+            document.getElementById("t-tiebreaker").value = t.tiebreaker || "pts_v_sg_gp_cv_ca";
+            document.getElementById("t-r16-leg").value = ko.r16 || "double";
+            document.getElementById("t-qf-leg").value = ko.qf || "double";
+            document.getElementById("t-sf-leg").value = ko.sf || "double";
+            document.getElementById("t-f-leg").value = ko.f || "single";
+            updateTournamentFormVisibility();
         };
 
         window.deleteTournament = (id) => {
@@ -996,8 +1279,8 @@
                         </td>
                         <td>${tm.pot ? `Pote ${tm.pot}` : "-"}</td>
                         <td class="actions">
-                            <button class="btn-sm btn-warning" onclick="editTm('${id}')">Editar</button>
-                            <button class="btn-sm btn-danger" onclick="delItem('teams','${id}')">Excluir</button>
+                            <button type="button" class="btn-sm btn-warning" onclick="editTm('${id}')">Editar</button>
+                            <button type="button" class="btn-sm btn-danger" onclick="delItem('teams','${id}')">Excluir</button>
                         </td>
                     </tr>
                 `;
@@ -1190,8 +1473,8 @@
                         <td>${p.stats?.goals || 0}</td>
                         <td>${p.stats?.assists || 0}</td>
                         <td class="actions">
-                            <button class="btn-sm btn-warning" onclick="editPl('${id}')">Editar</button>
-                            <button class="btn-sm btn-danger" onclick="delItem('players','${id}')">Excluir</button>
+                            <button type="button" class="btn-sm btn-warning" onclick="editPl('${id}')">Editar</button>
+                            <button type="button" class="btn-sm btn-danger" onclick="delItem('players','${id}')">Excluir</button>
                         </td>
                     </tr>
                 `;
@@ -1215,7 +1498,29 @@
             if (confirm("Excluir registro?")) remove(ref(db, `${path}/${id}`));
         };
 
-        document.getElementById("dr-tourn").addEventListener("change", renderDraw);
+        function applyTournamentDefaultsToDraw(tid) {
+            const t = tournamentsData[tid];
+            if (!t) return;
+            if (t.groupCount) document.getElementById("dr-groups").value = String(t.groupCount);
+            if (t.bracketMode) document.getElementById("dr-mode").value = t.bracketMode;
+
+            const stageVal = document.getElementById("dr-stage").value;
+            const ko = t.knockout || {};
+            if (stageVal === "groups" || stageVal === "stage_matches") {
+                document.getElementById("dr-double").value = String((t.groupLeg || t.legMode) === "double");
+            } else if (ko[stageVal] === "double" || ko[stageVal] === "single") {
+                document.getElementById("dr-double").value = String(ko[stageVal] === "double");
+            }
+        }
+
+        document.getElementById("dr-tourn").addEventListener("change", () => {
+            applyTournamentDefaultsToDraw(document.getElementById("dr-tourn").value);
+            renderDraw();
+        });
+        document.getElementById("dr-stage").addEventListener("change", () => {
+            applyTournamentDefaultsToDraw(document.getElementById("dr-tourn").value);
+            renderDraw();
+        });
         document.getElementById("dr-groups").addEventListener("change", renderDraw);
 
         function getTTeams(tid) {
@@ -1277,19 +1582,40 @@
             }
         }
 
+        document.getElementById("btn-dr-sync-live").addEventListener("click", async () => {
+            const tid = document.getElementById("dr-tourn").value;
+            if (!assertTournamentOwner(tid)) return;
+            const stage = document.getElementById("dr-stage").value;
+            const mode = document.getElementById("dr-mode").value;
+            await commitDrawUpdate({
+                [`tournaments/${tid}/broadcastDraw`]: {
+                    currentStage: stage,
+                    drawMode: mode,
+                    updatedAt: Date.now()
+                }
+            });
+            alert("Etapa atual marcada para exibição na transmissão!");
+        });
+
         document.getElementById("btn-dr-groups").addEventListener("click", async () => {
             const tid = document.getElementById("dr-tourn").value;
             if (!assertTournamentOwner(tid)) return;
             const teams = getTTeams(tid);
             if (teams.length < 2) return alert("Vincule pelo menos 2 times ao campeonato.");
             const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
-            const usePots = document.getElementById("dr-mode").value === "potes_direcionado";
+            const mode = document.getElementById("dr-mode").value;
+            const usePots = mode === "potes_direcionado";
             const groups = buildGroups(teams, gCount, true, usePots);
 
             const multiUpdates = {
                 [`tournaments/${tid}/groups`]: groups,
                 [`tournaments/${tid}/groupCount`]: gCount,
-                [`tournaments/${tid}/lastDrawAt`]: Date.now()
+                [`tournaments/${tid}/lastDrawAt`]: Date.now(),
+                [`tournaments/${tid}/broadcastDraw`]: {
+                    currentStage: "groups",
+                    drawMode: mode,
+                    updatedAt: Date.now()
+                }
             };
 
             const teamGroupMap = {};
@@ -1329,6 +1655,7 @@
             if (!tm || !isMine(tm)) return;
 
             const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
+            const mode = document.getElementById("dr-mode").value;
             const nextGroupVal = groupLetter || null;
 
             const nextTeams = getTTeams(tid).map(item =>
@@ -1340,7 +1667,12 @@
                 [`teams/${tmId}/group`]: nextGroupVal,
                 [`tournaments/${tid}/groups`]: rebuiltGroups,
                 [`tournaments/${tid}/groupCount`]: gCount,
-                [`tournaments/${tid}/lastDrawAt`]: Date.now()
+                [`tournaments/${tid}/lastDrawAt`]: Date.now(),
+                [`tournaments/${tid}/broadcastDraw`]: {
+                    currentStage: "groups",
+                    drawMode: mode,
+                    updatedAt: Date.now()
+                }
             });
         };
 
@@ -1351,14 +1683,30 @@
             const teams = getTTeams(tid);
             if (!t || teams.length < 2) return alert("Selecione um campeonato com pelo menos 2 times.");
 
+            const stage = document.getElementById("dr-stage").value;
             const mode = document.getElementById("dr-mode").value;
             const gCount = parseInt(document.getElementById("dr-groups").value, 10) || t.groupCount || 4;
             const dbl = document.getElementById("dr-double").value === "true";
             const activeGroups = t.groups || rebuildGroupsFromTeams(teams, gCount);
 
+            const stageNames = {
+                r16: "Oitavas de Final",
+                qf: "Quartas de Final",
+                sf: "Semifinal",
+                f: "Final"
+            };
+
             let fixtures = [];
-            if (t.format === "pontos_corridos") fixtures = generateRoundRobinMatches(teams, dbl);
-            else if (t.format === "misto" && mode !== "cruzamento_olimpico" && activeGroups && Object.keys(activeGroups).length) {
+            if (stage === "r16" || stage === "qf" || stage === "sf" || stage === "f") {
+                fixtures = generateKnockoutBracket(teams, mode, dbl).map((fx, idx) => ({
+                    ...fx,
+                    id: fx.id || `${stage}_${idx + 1}_${Date.now()}`,
+                    stage,
+                    round: stageNames[stage]
+                }));
+            } else if (t.format === "pontos_corridos") {
+                fixtures = generateRoundRobinMatches(teams, dbl);
+            } else if ((t.format === "grupos_mata_mata" || t.format === "misto") && mode !== "cruzamento_olimpico" && activeGroups && Object.keys(activeGroups).length) {
                 fixtures = generateGroupMatches(activeGroups, dbl);
             } else if (mode === "cruzamento_olimpico" && activeGroups && Object.keys(activeGroups).length) {
                 fixtures = generateOlympicCrossover(activeGroups, dbl);
@@ -1368,7 +1716,12 @@
 
             await commitDrawUpdate({
                 [`tournaments/${tid}/fixtures`]: fixtures,
-                [`tournaments/${tid}/lastBracketAt`]: Date.now()
+                [`tournaments/${tid}/lastBracketAt`]: Date.now(),
+                [`tournaments/${tid}/broadcastDraw`]: {
+                    currentStage: stage,
+                    drawMode: mode,
+                    updatedAt: Date.now()
+                }
             });
         });
 
@@ -1432,9 +1785,11 @@
             const gWrap = document.getElementById("dr-groups-view");
             const manualWrap = document.getElementById("dr-manual-list");
             const tb = document.getElementById("dr-tbody");
+            const ruleInfo = document.getElementById("dr-rule-info");
 
             if (!tid || !tournamentsData[tid] || !isMine(tournamentsData[tid])) {
                 gWrap.innerHTML = "";
+                ruleInfo.innerHTML = "";
                 manualWrap.innerHTML = `<p class="hint">Selecione um campeonato para sortear ou marcar grupos manualmente.</p>`;
                 tb.innerHTML = "";
                 return;
@@ -1442,8 +1797,11 @@
 
             const t = tournamentsData[tid];
             const teams = getTTeams(tid);
-            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
+            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || t.groupCount || 4;
             const letters = ["A", "B", "C", "D", "E", "F", "G", "H"].slice(0, gCount);
+            const pts = t.points || { win: 3, draw: 1, loss: 0 };
+
+            ruleInfo.innerHTML = `Regra do campeonato <strong>${t.name}</strong>: <strong>${t.teamCount || teams.length}</strong> times previstos (${teams.length} vinculados) • Pontuação: <strong>${pts.win}V / ${pts.draw}E / ${pts.loss}D</strong> • Classificados: <strong>${t.qualifiers || "16"}</strong> • Transmissão atual: <strong>${t.broadcastDraw?.currentStage || "pendente"}</strong>`;
 
             const groups = (t.groups && Object.keys(t.groups).length)
                 ? t.groups
