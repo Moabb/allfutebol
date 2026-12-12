@@ -386,7 +386,7 @@
         <div id="p-players" class="panel">
             <div class="card">
                 <h3>Cadastrar / Editar Jogador</h3>
-                <p class="hint">Seus jogadores ficam salvos na sua conta para reaproveitamento nos seus times em diferentes campeonatos.</p>
+                <p class="hint">Seus jogadores ficam salvos na sua conta para reaproveitamento nos seus times em diferentes campeonatos. Para importar em lote, selecione o time acima e envie um arquivo <code>.txt</code> no padrão <code>NÚMERO - NOME - POSIÇÃO</code> (uma linha por jogador).</p>
                 <input type="hidden" id="pl-id">
                 <div class="grid">
                     <div class="field">
@@ -416,6 +416,8 @@
                 <div class="actions">
                     <button id="btn-save-pl" class="btn-success">💾 Salvar Jogador</button>
                     <button id="btn-clear-pl" class="btn-muted">Limpar</button>
+                    <input type="file" id="pl-import-file" accept=".txt,text/plain" style="display: none;">
+                    <button type="button" id="btn-import-pl" class="btn-warning">📂 Importar Jogadores (.TXT)</button>
                 </div>
             </div>
 
@@ -984,6 +986,112 @@
         document.getElementById("btn-clear-pl").addEventListener("click", () => {
             document.getElementById("pl-id").value = "";
             document.getElementById("pl-name").value = "";
+            document.getElementById("pl-num").value = "";
+        });
+
+        function normalizeImportedPosition(rawPos) {
+            const clean = String(rawPos || "")
+                .trim()
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "");
+
+            if (clean.startsWith("gol")) return "Goleiro";
+            if (clean.startsWith("zag")) return "Zagueiro";
+            if (clean.startsWith("lat")) return "Lateral";
+            if (clean.startsWith("vol")) return "Volante";
+            if (clean.startsWith("mei")) return "Meia";
+            if (clean.startsWith("ata")) return "Atacante";
+            return "Atacante";
+        }
+
+        function parsePlayersTxt(text) {
+            const lines = String(text || "").split(/\r?\n/);
+            const parsed = [];
+
+            for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line || /^etc\.?$/i.test(line)) continue;
+
+                const parts = line.split(/\s*-\s*/);
+                if (parts.length >= 3) {
+                    const num = parseInt(parts[0].replace(/\D+/g, ""), 10) || 0;
+                    const posRaw = parts[parts.length - 1];
+                    const name = parts.slice(1, -1).join(" - ").trim();
+                    if (name) {
+                        parsed.push({
+                            number: num,
+                            name,
+                            position: normalizeImportedPosition(posRaw)
+                        });
+                    }
+                } else if (parts.length === 2) {
+                    const num = parseInt(parts[0].replace(/\D+/g, ""), 10) || 0;
+                    const name = parts[1].trim();
+                    if (name) {
+                        parsed.push({
+                            number: num,
+                            name,
+                            position: "Atacante"
+                        });
+                    }
+                }
+            }
+
+            return parsed;
+        }
+
+        document.getElementById("btn-import-pl").addEventListener("click", () => {
+            const teamId = document.getElementById("pl-team").value;
+            if (!teamId || !teamsData[teamId] || !isMine(teamsData[teamId])) {
+                return alert("Selecione primeiro o Time que receberá os jogadores importados.");
+            }
+            const fileInput = document.getElementById("pl-import-file");
+            fileInput.value = "";
+            fileInput.click();
+        });
+
+        document.getElementById("pl-import-file").addEventListener("change", async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            const teamId = document.getElementById("pl-team").value;
+            const currentUser = auth.currentUser;
+            if (!currentUser || !teamId || !teamsData[teamId] || !isMine(teamsData[teamId])) {
+                return alert("Selecione um time válido antes de importar o arquivo.");
+            }
+
+            try {
+                const content = await file.text();
+                const list = parsePlayersTxt(content);
+
+                if (!list.length) {
+                    return alert("Nenhum jogador válido encontrado no arquivo. Use o formato:\n1 - NOME - POSIÇÃO");
+                }
+
+                const teamName = teamsData[teamId].name || "time selecionado";
+                if (!confirm(`Importar ${list.length} jogador(es) para "${teamName}"?`)) return;
+
+                const updates = {};
+                list.forEach((item) => {
+                    const newKey = push(ref(db, "players")).key;
+                    updates[`players/${newKey}`] = {
+                        teamId,
+                        number: item.number,
+                        name: item.name,
+                        position: item.position,
+                        stats: { games: 0, goals: 0, assists: 0, yellowCards: 0, redCards: 0, fouls: 0 },
+                        ownerUid: currentUser.uid
+                    };
+                });
+
+                await update(ref(db), updates);
+                alert(`${list.length} jogador(es) importado(s) com sucesso para "${teamName}"!`);
+            } catch {
+                alert("Não foi possível ler ou importar o arquivo .txt.");
+            } finally {
+                e.target.value = "";
+            }
         });
 
         function renderPlayers() {
