@@ -775,14 +775,24 @@
 
             const plSel = document.getElementById("pl-team");
             const prevPl = plSel.value;
+            const myTeamsEntries = Object.entries(teamsData).filter(([, tm]) => isMine(tm));
             plSel.innerHTML = `<option value="">Selecione um time seu...</option>`;
-            Object.entries(teamsData)
-                .filter(([, tm]) => isMine(tm))
-                .forEach(([tmId, tm]) => {
-                    plSel.options.add(new Option(tm.name, tmId));
-                });
-            if (prevPl && teamsData[prevPl] && isMine(teamsData[prevPl])) plSel.value = prevPl;
+            myTeamsEntries.forEach(([tmId, tm]) => {
+                plSel.options.add(new Option(tm.name, tmId));
+            });
+            if (prevPl && teamsData[prevPl] && isMine(teamsData[prevPl])) {
+                plSel.value = prevPl;
+            } else if (myTeamsEntries.length) {
+                plSel.value = myTeamsEntries[0][0];
+            }
         }
+
+        document.getElementById("pl-team").addEventListener("change", () => {
+            if (document.getElementById("pl-id").value) {
+                document.getElementById("pl-id").value = "";
+            }
+            renderPlayers();
+        });
 
         document.getElementById("btn-save-t").addEventListener("click", () => {
             const name = document.getElementById("t-name").value.trim();
@@ -1096,14 +1106,22 @@
 
         function renderPlayers() {
             const tb = document.getElementById("pl-tbody");
-            const myPlayers = Object.entries(playersData).filter(([, p]) => isMine(p));
+            const selectedTeamId = document.getElementById("pl-team").value;
 
-            if (!myPlayers.length) {
-                tb.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">Você ainda não cadastrou nenhum jogador.</td></tr>`;
+            if (!selectedTeamId) {
+                tb.innerHTML = "";
                 return;
             }
 
-            tb.innerHTML = myPlayers.map(([id, p]) => {
+            const teamPlayers = Object.entries(playersData)
+                .filter(([, p]) => isMine(p) && p.teamId === selectedTeamId);
+
+            if (!teamPlayers.length) {
+                tb.innerHTML = "";
+                return;
+            }
+
+            tb.innerHTML = teamPlayers.map(([id, p]) => {
                 const tm = p.teamId ? teamsData[p.teamId] : null;
                 return `
                     <tr>
@@ -1130,6 +1148,7 @@
             document.getElementById("pl-num").value = p.number || "";
             document.getElementById("pl-name").value = p.name || "";
             document.getElementById("pl-pos").value = p.position || "Atacante";
+            renderPlayers();
         };
 
         window.delItem = (path, id) => {
@@ -1260,3 +1279,4 @@
     </script>
 </body>
 </html>
+```[cite: 26, 27]
