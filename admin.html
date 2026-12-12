@@ -606,14 +606,27 @@
         <!-- SORTEIO & CONFRONTOS -->
         <div id="p-draw" class="panel">
             <div class="card">
-                <h3>🎲 Motor de Sorteio por Etapa, Grupos e Chaveamentos</h3>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                    <h3 style="margin:0;">🎲 Motor de Sorteio por Etapa, Grupos e Chaveamentos</h3>
+                    <span class="badge badge-info" id="dr-active-stage-badge" style="font-size:12px; padding:5px 10px;">
+                        Etapa Selecionada: 1. Sorteio de Grupos
+                    </span>
+                </div>
+
+                <div class="summary-banner" style="border-left-color: var(--primary); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span id="dr-locked-notice">
+                        🔒 As regras deste sorteio vêm da aba <strong>Campeonatos</strong> e ficam travadas aqui para evitar divergências.
+                    </span>
+                    <button type="button" class="btn-sm btn-warning" id="btn-go-tourns-from-draw">🏆 Editar Regras em Campeonatos</button>
+                </div>
+
                 <div class="grid">
                     <div class="field">
                         <label>Selecionar Campeonato</label>
                         <select id="dr-tourn"></select>
                     </div>
                     <div class="field">
-                        <label>Etapa / Sorteio a Realizar</label>
+                        <label>Etapa / Fase a Sortear ou Gerar (Escolha do Organizador)</label>
                         <select id="dr-stage">
                             <option value="groups">1. Sorteio de Grupos</option>
                             <option value="stage_matches">2. Confrontos da Fase Atual</option>
@@ -624,8 +637,8 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>Cenário / Modo do Sorteio</label>
-                        <select id="dr-mode">
+                        <label>Cenário / Modo do Sorteio (Definido no Campeonato)</label>
+                        <select id="dr-mode" disabled>
                             <option value="sorteio_livre">Sorteio Livre / Aleatório</option>
                             <option value="potes_direcionado">Direcionado por Potes</option>
                             <option value="cruzamento_olimpico">Cruzamento Olímpico</option>
@@ -634,8 +647,8 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>Qtd. de Grupos</label>
-                        <select id="dr-groups">
+                        <label>Qtd. de Grupos (Definido no Campeonato)</label>
+                        <select id="dr-groups" disabled>
                             <option value="1">1 Grupo</option>
                             <option value="2">2 Grupos</option>
                             <option value="4" selected>4 Grupos</option>
@@ -644,8 +657,8 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label>Formato do Confronto (Etapa)</label>
-                        <select id="dr-double">
+                        <label>Formato do Confronto na Etapa (Definido no Campeonato)</label>
+                        <select id="dr-double" disabled>
                             <option value="false">Jogo Único (1 Jogo)</option>
                             <option value="true">Ida e Volta (2 Jogos)</option>
                         </select>
@@ -665,8 +678,10 @@
                 <div id="dr-groups-view" class="groups-grid"></div>
 
                 <div class="manual-draw-box">
-                    <h4 style="color: var(--warning); margin-bottom: 6px;">🎱 Sorteio Manual / Analógico (Marcar Grupo de Cada Time)</h4>
-                    <p class="hint">Vincule ou remova cada time manualmente no grupo desejado. A atualização é gravada em tempo real no Firebase.</p>
+                    <h4 style="color: var(--warning); margin-bottom: 6px;">
+                        🎱 Sorteio Manual / Analógico — <span id="dr-manual-stage-label">1. Sorteio de Grupos</span>
+                    </h4>
+                    <p class="hint">Vincule ou remova cada time manualmente no grupo desejado para a etapa selecionada. A atualização é gravada em tempo real no Firebase.</p>
                     <div id="dr-manual-list"></div>
                 </div>
             </div>
