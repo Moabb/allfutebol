@@ -174,7 +174,7 @@
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 12px;
-            margin-top: 10px;
+            margin-top: 14px;
         }
 
         .group-box {
@@ -182,6 +182,49 @@
             border: 1px solid #334155;
             border-radius: 8px;
             padding: 12px;
+        }
+
+        .manual-draw-box {
+            margin-top: 18px;
+            background: #111827;
+            border: 1px solid #f59e0b;
+            border-radius: 10px;
+            padding: 16px;
+        }
+
+        .manual-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .manual-row:last-child { border-bottom: none; }
+
+        .group-pill {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            background: #334155;
+            color: #e2e8f0;
+            margin-left: 8px;
+        }
+
+        .group-pill.assigned {
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.45);
+        }
+
+        .grp-btn.active-grp {
+            background: var(--success);
+            color: #052e16;
+            outline: 2px solid #a7f3d0;
         }
 
         .score-in { width: 54px; text-align: center; padding: 5px; font-weight: 800; }
@@ -443,23 +486,23 @@
         <!-- SORTEIO & CONFRONTOS -->
         <div id="p-draw" class="panel">
             <div class="card">
-                <h3>Sorteio de Grupos, Confrontos e Avanço de Fase</h3>
+                <h3>🎲 Motor de Sorteio, Grupos e Chaveamentos</h3>
                 <div class="grid">
                     <div class="field">
-                        <label>Campeonato</label>
+                        <label>Selecionar Campeonato</label>
                         <select id="dr-tourn"></select>
                     </div>
                     <div class="field">
-                        <label>Modo de Chaveamento</label>
+                        <label>Modo do Chaveamento / Mata-Mata</label>
                         <select id="dr-mode">
-                            <option value="sorteio_livre">Sorteio Livre</option>
+                            <option value="sorteio_livre">Sorteio Livre / Aleatório</option>
                             <option value="potes_direcionado">Direcionado por Potes</option>
                             <option value="cruzamento_olimpico">Cruzamento Olímpico</option>
                             <option value="espelhado">Espelhado</option>
                         </select>
                     </div>
                     <div class="field">
-                        <label>Qtd. de Grupos</label>
+                        <label>Qtd. de Grupos (se Misto / Grupos)</label>
                         <select id="dr-groups">
                             <option value="2">2 Grupos</option>
                             <option value="4" selected>4 Grupos</option>
@@ -475,11 +518,19 @@
                     </div>
                 </div>
                 <div class="actions">
-                    <button id="btn-dr-groups" class="btn-warning">🎲 Sortear Grupos</button>
-                    <button id="btn-dr-fixtures" class="btn-success">🏆 Gerar Confrontos</button>
-                    <button id="btn-dr-next">⏭️ Gerar Próxima Fase (Mata-Mata)</button>
+                    <button type="button" id="btn-dr-groups" class="btn-warning">🎲 Sortear Grupos (Sistema)</button>
+                    <button type="button" id="btn-dr-clear-groups" class="btn-muted">🗑️ Limpar Grupos</button>
+                    <button type="button" id="btn-dr-fixtures" class="btn-success">🏆 Gerar Confrontos / Chaveamento</button>
+                    <button type="button" id="btn-dr-next">⏭️ Gerar Próxima Fase (Mata-Mata)</button>
                 </div>
+
                 <div id="dr-groups-view" class="groups-grid"></div>
+
+                <div class="manual-draw-box">
+                    <h4 style="color: var(--warning); margin-bottom: 6px;">🎱 Sorteio Analógico (Marcar Grupo de Cada Time)</h4>
+                    <p class="hint">Selecione o grupo de cada time do campeonato selecionado. A atualização vai em tempo real para o Firebase.</p>
+                    <div id="dr-manual-list"></div>
+                </div>
             </div>
 
             <div class="card">
@@ -545,6 +596,7 @@
         let turnstileToken = "";
         let turnstileWidgetId = null;
         let unverifiedUserPending = null;
+        let isSavingDraw = false;
 
         function isSuperAdmin() {
             return (auth.currentUser?.email || "").toLowerCase() === "moabbcel@gmail.com";
@@ -734,6 +786,7 @@
 
         function startSync() {
             onValue(ref(db, "tournaments"), (s) => {
+                if (isSavingDraw) return;
                 tournamentsData = s.val() || {};
                 renderTourns();
                 syncSelects();
@@ -742,6 +795,7 @@
                 renderDraw();
             });
             onValue(ref(db, "teams"), (s) => {
+                if (isSavingDraw) return;
                 teamsData = s.val() || {};
                 renderTeams();
                 syncSelects();
@@ -771,7 +825,11 @@
             myTourns.forEach(([tid, t]) => {
                 drSel.options.add(new Option(`${t.name} (${t.season || "2026"})`, tid));
             });
-            if (prevDr && myTourns.some(([tid]) => tid === prevDr)) drSel.value = prevDr;
+            if (prevDr && myTourns.some(([tid]) => tid === prevDr)) {
+                drSel.value = prevDr;
+            } else if (myTourns.length) {
+                drSel.value = myTourns[0][0];
+            }
 
             const plSel = document.getElementById("pl-team");
             const prevPl = plSel.value;
@@ -1158,6 +1216,7 @@
         };
 
         document.getElementById("dr-tourn").addEventListener("change", renderDraw);
+        document.getElementById("dr-groups").addEventListener("change", renderDraw);
 
         function getTTeams(tid) {
             return Object.entries(teamsData)
@@ -1165,32 +1224,155 @@
                 .map(([id, tm]) => ({ id, ...tm }));
         }
 
-        document.getElementById("btn-dr-groups").addEventListener("click", () => {
+        function rebuildGroupsFromTeams(teams, groupCount) {
+            const letters = ["A", "B", "C", "D", "E", "F", "G", "H"].slice(0, groupCount);
+            const map = {};
+            letters.forEach(l => { map[l] = []; });
+
+            teams.forEach(tm => {
+                const g = String(tm.group || tm.grupo || "").trim().toUpperCase();
+                if (g && map[g]) {
+                    map[g].push({
+                        id: tm.id,
+                        name: tm.name,
+                        shortName: tm.shortName || "",
+                        logoUrl: tm.logoUrl || "",
+                        pot: tm.pot ?? 0,
+                        group: g
+                    });
+                }
+            });
+
+            return map;
+        }
+
+        async function commitDrawUpdate(multiUpdates) {
+            isSavingDraw = true;
+            try {
+                await update(ref(db), multiUpdates);
+                Object.entries(multiUpdates).forEach(([path, val]) => {
+                    const parts = path.split("/");
+                    if (parts[0] === "tournaments" && parts.length === 2) {
+                        tournamentsData[parts[1]] = { ...(tournamentsData[parts[1]] || {}), ...val };
+                    } else if (parts[0] === "tournaments" && parts.length > 2) {
+                        const tid = parts[1];
+                        let cursor = tournamentsData[tid] || {};
+                        for (let i = 2; i < parts.length - 1; i++) {
+                            cursor[parts[i]] = cursor[parts[i]] || {};
+                            cursor = cursor[parts[i]];
+                        }
+                        cursor[parts[parts.length - 1]] = val;
+                    } else if (parts[0] === "teams" && parts.length > 2) {
+                        const tmId = parts[1];
+                        teamsData[tmId] = teamsData[tmId] || {};
+                        teamsData[tmId][parts[2]] = val;
+                    }
+                });
+                renderDraw();
+            } catch (err) {
+                console.error("Erro ao salvar sorteio no Firebase:", err);
+                alert("Não foi possível salvar no Firebase. Verifique sua conexão e as regras de permissão.");
+            } finally {
+                isSavingDraw = false;
+            }
+        }
+
+        document.getElementById("btn-dr-groups").addEventListener("click", async () => {
             const tid = document.getElementById("dr-tourn").value;
             if (!assertTournamentOwner(tid)) return;
             const teams = getTTeams(tid);
             if (teams.length < 2) return alert("Vincule pelo menos 2 times ao campeonato.");
             const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
-            update(ref(db, `tournaments/${tid}`), { groups: buildGroups(teams, gCount, true), lastDrawAt: Date.now() });
+            const usePots = document.getElementById("dr-mode").value === "potes_direcionado";
+            const groups = buildGroups(teams, gCount, true, usePots);
+
+            const multiUpdates = {
+                [`tournaments/${tid}/groups`]: groups,
+                [`tournaments/${tid}/groupCount`]: gCount,
+                [`tournaments/${tid}/lastDrawAt`]: Date.now()
+            };
+
+            const teamGroupMap = {};
+            Object.entries(groups).forEach(([gLetter, list]) => {
+                (Array.isArray(list) ? list : Object.values(list || {})).forEach(item => {
+                    if (item?.id) teamGroupMap[item.id] = gLetter;
+                });
+            });
+
+            teams.forEach(tm => {
+                multiUpdates[`teams/${tm.id}/group`] = teamGroupMap[tm.id] || null;
+            });
+
+            await commitDrawUpdate(multiUpdates);
         });
 
-        document.getElementById("btn-dr-fixtures").addEventListener("click", () => {
+        document.getElementById("btn-dr-clear-groups").addEventListener("click", async () => {
+            const tid = document.getElementById("dr-tourn").value;
+            if (!assertTournamentOwner(tid)) return;
+            if (!confirm("Limpar os grupos deste campeonato?")) return;
+
+            const teams = getTTeams(tid);
+            const multiUpdates = {
+                [`tournaments/${tid}/groups`]: null,
+                [`tournaments/${tid}/lastDrawAt`]: Date.now()
+            };
+            teams.forEach(tm => {
+                multiUpdates[`teams/${tm.id}/group`] = null;
+            });
+
+            await commitDrawUpdate(multiUpdates);
+        });
+
+        window.setManualTeamGroup = async (tid, tmId, groupLetter) => {
+            if (!assertTournamentOwner(tid)) return;
+            const tm = teamsData[tmId];
+            if (!tm || !isMine(tm)) return;
+
+            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
+            const nextGroupVal = groupLetter || null;
+
+            const nextTeams = getTTeams(tid).map(item =>
+                item.id === tmId ? { ...item, group: nextGroupVal } : item
+            );
+            const rebuiltGroups = rebuildGroupsFromTeams(nextTeams, gCount);
+
+            await commitDrawUpdate({
+                [`teams/${tmId}/group`]: nextGroupVal,
+                [`tournaments/${tid}/groups`]: rebuiltGroups,
+                [`tournaments/${tid}/groupCount`]: gCount,
+                [`tournaments/${tid}/lastDrawAt`]: Date.now()
+            });
+        };
+
+        document.getElementById("btn-dr-fixtures").addEventListener("click", async () => {
             const tid = document.getElementById("dr-tourn").value;
             if (!assertTournamentOwner(tid)) return;
             const t = tournamentsData[tid];
             const teams = getTTeams(tid);
             if (!t || teams.length < 2) return alert("Selecione um campeonato com pelo menos 2 times.");
+
             const mode = document.getElementById("dr-mode").value;
+            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || t.groupCount || 4;
             const dbl = document.getElementById("dr-double").value === "true";
+            const activeGroups = t.groups || rebuildGroupsFromTeams(teams, gCount);
+
             let fixtures = [];
             if (t.format === "pontos_corridos") fixtures = generateRoundRobinMatches(teams, dbl);
-            else if (t.format === "misto" && mode !== "cruzamento_olimpico" && t.groups) fixtures = generateGroupMatches(t.groups, dbl);
-            else if (mode === "cruzamento_olimpico" && t.groups) fixtures = generateOlympicCrossover(t.groups, dbl);
-            else fixtures = generateKnockoutBracket(teams, mode, dbl);
-            update(ref(db, `tournaments/${tid}`), { fixtures, lastBracketAt: Date.now() });
+            else if (t.format === "misto" && mode !== "cruzamento_olimpico" && activeGroups && Object.keys(activeGroups).length) {
+                fixtures = generateGroupMatches(activeGroups, dbl);
+            } else if (mode === "cruzamento_olimpico" && activeGroups && Object.keys(activeGroups).length) {
+                fixtures = generateOlympicCrossover(activeGroups, dbl);
+            } else {
+                fixtures = generateKnockoutBracket(teams, mode, dbl);
+            }
+
+            await commitDrawUpdate({
+                [`tournaments/${tid}/fixtures`]: fixtures,
+                [`tournaments/${tid}/lastBracketAt`]: Date.now()
+            });
         });
 
-        document.getElementById("btn-dr-next").addEventListener("click", () => {
+        document.getElementById("btn-dr-next").addEventListener("click", async () => {
             const tid = document.getElementById("dr-tourn").value;
             if (!assertTournamentOwner(tid)) return;
             const t = tournamentsData[tid];
@@ -1225,10 +1407,13 @@
                     result: null
                 });
             }
-            update(ref(db, `tournaments/${tid}`), { fixtures: [...fixtures, ...created], lastBracketAt: Date.now() });
+            await commitDrawUpdate({
+                [`tournaments/${tid}/fixtures`]: [...fixtures, ...created],
+                [`tournaments/${tid}/lastBracketAt`]: Date.now()
+            });
         });
 
-        window.saveScore = (tid, fxId) => {
+        window.saveScore = async (tid, fxId) => {
             if (!assertTournamentOwner(tid)) return;
             const t = tournamentsData[tid];
             if (!t) return;
@@ -1236,24 +1421,63 @@
             const ag = Math.max(0, parseInt(document.getElementById(`sa-${fxId}`).value, 10) || 0);
             const curr = Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {});
             const next = applyMatchResultToFixtures(curr, fxId, { finished: true, stats: { home: { goals: hg }, away: { goals: ag } } });
-            update(ref(db, `tournaments/${tid}`), { fixtures: next, updatedAt: Date.now() });
+            await commitDrawUpdate({
+                [`tournaments/${tid}/fixtures`]: next,
+                [`tournaments/${tid}/updatedAt`]: Date.now()
+            });
         };
 
         function renderDraw() {
             const tid = document.getElementById("dr-tourn").value;
             const gWrap = document.getElementById("dr-groups-view");
+            const manualWrap = document.getElementById("dr-manual-list");
             const tb = document.getElementById("dr-tbody");
+
             if (!tid || !tournamentsData[tid] || !isMine(tournamentsData[tid])) {
                 gWrap.innerHTML = "";
+                manualWrap.innerHTML = `<p class="hint">Selecione um campeonato para sortear ou marcar grupos manualmente.</p>`;
                 tb.innerHTML = "";
                 return;
             }
+
             const t = tournamentsData[tid];
-            const groups = t.groups || {};
+            const teams = getTTeams(tid);
+            const gCount = parseInt(document.getElementById("dr-groups").value, 10) || 4;
+            const letters = ["A", "B", "C", "D", "E", "F", "G", "H"].slice(0, gCount);
+
+            const groups = (t.groups && Object.keys(t.groups).length)
+                ? t.groups
+                : rebuildGroupsFromTeams(teams, gCount);
+
             gWrap.innerHTML = Object.keys(groups).sort().map(gk => {
                 const list = Array.isArray(groups[gk]) ? groups[gk] : Object.values(groups[gk] || {});
                 return `<div class="group-box"><strong style="color:var(--warning);">Grupo ${gk}</strong><ul style="margin-top:8px; padding-left:18px;">${list.map(x => `<li>${x.name}</li>`).join("")}</ul></div>`;
             }).join("");
+
+            if (!teams.length) {
+                manualWrap.innerHTML = `<p class="hint">Nenhum time vinculado a este campeonato ainda. Vincule times na aba <strong>Times</strong>.</p>`;
+            } else {
+                manualWrap.innerHTML = teams.map(tm => {
+                    const currentGrp = String(tm.group || tm.grupo || "").trim().toUpperCase();
+                    const buttonsHtml = letters.map(letG => {
+                        const isActive = currentGrp === letG;
+                        return `<button type="button" class="btn-sm btn-muted grp-btn ${isActive ? "active-grp" : ""}" onclick="setManualTeamGroup('${tid}','${tm.id}','${letG}')">Grupo ${letG}</button>`;
+                    }).join("");
+
+                    return `
+                        <div class="manual-row">
+                            <div>
+                                <strong>${tm.name}</strong>
+                                <span class="group-pill ${currentGrp ? "assigned" : ""}">${currentGrp ? `Grupo ${currentGrp}` : "Sem grupo"}</span>
+                            </div>
+                            <div class="actions">
+                                ${buttonsHtml}
+                                <button type="button" class="btn-sm btn-danger" onclick="setManualTeamGroup('${tid}','${tm.id}','')">Remover</button>
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+            }
 
             const fixtures = Array.isArray(t.fixtures) ? t.fixtures : Object.values(t.fixtures || {});
             tb.innerHTML = fixtures.map((fx, i) => {
@@ -1271,7 +1495,7 @@
                             </div>
                         </td>
                         <td><strong>${fx.awayName}</strong></td>
-                        <td><button class="btn-sm btn-warning" onclick="saveScore('${tid}','${fx.id}')">Salvar</button></td>
+                        <td><button type="button" class="btn-sm btn-warning" onclick="saveScore('${tid}','${fx.id}')">Salvar</button></td>
                     </tr>
                 `;
             }).join("");
