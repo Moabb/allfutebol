@@ -23,19 +23,21 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -58%);
-            width: 1520px;
-            max-width: 96vw;
-            max-height: 92vh;
-            padding: 26px;
+            width: 1840px;
+            max-width: 97vw;
+            max-height: 95vh;
+            padding: 18px 22px;
             box-sizing: border-box;
             opacity: 0;
             pointer-events: none;
-            transition: all 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
             background: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(30, 27, 75, 0.96) 100%);
             border: 2px solid #3b82f6;
-            border-radius: 18px;
+            border-radius: 16px;
             box-shadow: 0 25px 60px rgba(0, 0, 0, 0.72);
-            overflow-y: auto;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
         }
 
         #standings-wrapper.visible {
@@ -48,64 +50,85 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 16px;
+            gap: 14px;
             border-bottom: 2px solid rgba(255, 255, 255, 0.14);
-            padding-bottom: 14px;
-            margin-bottom: 20px;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            flex-shrink: 0;
         }
 
         .standings-title {
             font-family: 'Kanit', sans-serif;
-            font-size: 32px;
+            font-size: 28px;
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 1px;
+            line-height: 1.05;
         }
 
         .standings-badge {
             font-family: 'Orbitron', sans-serif;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 700;
-            padding: 6px 14px;
+            padding: 5px 12px;
             border-radius: 999px;
             background: #10b981;
             color: #06281e;
             text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        #overlay-standings-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
         }
 
         .groups-layout {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(560px, 1fr));
-            gap: 18px;
+            grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+            gap: 12px;
+            height: 100%;
+            align-content: start;
+        }
+
+        .split-standings-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            height: 100%;
+            align-items: start;
         }
 
         .group-panel {
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(15, 23, 42, 0.86);
             border: 1px solid rgba(255, 255, 255, 0.12);
-            border-top: 4px solid #f59e0b;
-            border-radius: 12px;
-            padding: 14px;
+            border-top: 3px solid #f59e0b;
+            border-radius: 10px;
+            padding: 10px 12px;
         }
 
         .group-label {
             font-family: 'Orbitron', sans-serif;
-            font-size: 18px;
+            font-size: 14px;
             font-weight: 900;
             color: #f59e0b;
-            margin-bottom: 10px;
+            margin-bottom: 6px;
             text-transform: uppercase;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 15px;
+            font-size: 14px;
         }
 
         th, td {
-            padding: 8px 6px;
+            padding: 5px 5px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             text-align: center;
+            line-height: 1.15;
         }
 
         th:nth-child(2), td:nth-child(2) {
@@ -113,29 +136,70 @@
         }
 
         th {
-            font-size: 12px;
+            font-size: 11px;
             color: #94a3b8;
             text-transform: uppercase;
+            padding-top: 2px;
+            padding-bottom: 6px;
         }
 
         .team-cell {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
             font-weight: 700;
             text-transform: uppercase;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 340px;
+        }
+
+        .team-cell span {
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .team-crest {
-            width: 24px;
-            height: 24px;
+            width: 20px;
+            height: 20px;
             object-fit: contain;
-            border-radius: 4px;
+            border-radius: 3px;
+            flex-shrink: 0;
         }
 
         .pts-col {
             font-weight: 900;
             color: #38bdf8;
+        }
+
+        /* Modo compacto automático para elencos/tabelas grandes (12+ times em coluna ou 16+ no total) */
+        #standings-wrapper.compact-mode table {
+            font-size: 12.5px;
+        }
+
+        #standings-wrapper.compact-mode th,
+        #standings-wrapper.compact-mode td {
+            padding: 3.5px 4px;
+        }
+
+        #standings-wrapper.compact-mode .team-crest {
+            width: 17px;
+            height: 17px;
+        }
+
+        #standings-wrapper.ultra-compact-mode table {
+            font-size: 11.5px;
+        }
+
+        #standings-wrapper.ultra-compact-mode th,
+        #standings-wrapper.ultra-compact-mode td {
+            padding: 2.5px 4px;
+        }
+
+        #standings-wrapper.ultra-compact-mode .team-crest {
+            width: 15px;
+            height: 15px;
         }
     </style>
 </head>
@@ -195,14 +259,15 @@
             renderStandingsOverlay();
         });
 
-        function buildTableHtml(rows = []) {
+        function buildTableHtml(rows = [], startIndex = 0) {
             const trs = rows.map((r, i) => {
+                const pos = startIndex + i + 1;
                 const crest = r.logoUrl
                     ? `<img src="${r.logoUrl}" class="team-crest" onerror="this.style.display='none'" alt="">`
                     : "";
                 return `
                     <tr>
-                        <td>${i + 1}º</td>
+                        <td>${pos}º</td>
                         <td><div class="team-cell">${crest}<span>${r.name}</span></div></td>
                         <td class="pts-col">${r.pts}</td>
                         <td>${r.p}</td>
@@ -237,6 +302,15 @@
             `;
         }
 
+        function applyDensityClasses(wrapper, maxRowsInColumn) {
+            wrapper.classList.remove("compact-mode", "ultra-compact-mode");
+            if (maxRowsInColumn >= 18) {
+                wrapper.classList.add("ultra-compact-mode");
+            } else if (maxRowsInColumn >= 11) {
+                wrapper.classList.add("compact-mode");
+            }
+        }
+
         function renderStandingsOverlay() {
             const wrapper = document.getElementById("standings-wrapper");
             const t = tournaments[activeId];
@@ -262,23 +336,51 @@
 
             const hasAnyRow = groupKeys.some(gk => (byGroup[gk] || []).length > 0) || (general && general.length > 0);
             if (!hasAnyRow) {
+                applyDensityClasses(wrapper, 0);
                 bodyEl.innerHTML = `<div class="group-panel"><div style="opacity:0.7; font-size:16px; text-align:center; padding:20px;">Nenhum time ou partida registrada para ${t.name || "este campeonato"}.</div></div>`;
                 return;
             }
 
             if (t.format === "misto" && groupKeys.length > 0) {
+                const maxGroupLen = Math.max(0, ...groupKeys.map(gk => (byGroup[gk] || []).length));
+                applyDensityClasses(wrapper, maxGroupLen);
                 bodyEl.innerHTML = `<div class="groups-layout">${
                     groupKeys.map(gk => `
                         <div class="group-panel">
                             <div class="group-label">Grupo ${gk}</div>
-                            ${buildTableHtml(byGroup[gk])}
+                            ${buildTableHtml(byGroup[gk], 0)}
                         </div>
                     `).join("")
                 }</div>`;
             } else {
-                bodyEl.innerHTML = `<div class="group-panel">${buildTableHtml(general)}</div>`;
+                const list = general || [];
+                if (list.length > 10) {
+                    const mid = Math.ceil(list.length / 2);
+                    const leftRows = list.slice(0, mid);
+                    const rightRows = list.slice(mid);
+                    applyDensityClasses(wrapper, Math.max(leftRows.length, rightRows.length));
+                    bodyEl.innerHTML = `
+                        <div class="split-standings-layout">
+                            <div class="group-panel">${buildTableHtml(leftRows, 0)}</div>
+                            <div class="group-panel">${buildTableHtml(rightRows, mid)}</div>
+                        </div>
+                    `;
+                } else {
+                    applyDensityClasses(wrapper, list.length);
+                    bodyEl.innerHTML = `<div class="group-panel">${buildTableHtml(list, 0)}</div>`;
+                }
             }
         }
     </script>
 </body>
 </html>
+```[cite: 26]
+
+---
+
+### O que foi otimizado para a transmissão
+* **Divisão em 2 colunas nos Pontos Corridos (> 10 times):** divide automaticamente a classificação em duas tabelas lado a lado mantendo a numeração correta (`1º` ao `10º` na esquerda e `11º` em diante na direita), eliminando a rolagem vertical[cite: 25, 26].
+* **Ajuste automático de densidade (`compact-mode` e `ultra-compact-mode`):** reduz espaçamentos, altura das linhas e tamanho do brasão conforme a quantidade de times para caber tudo dentro da tela[cite: 25, 26].
+* **Largura ampliada (`1840px` / `97vw`) e `overflow: hidden`:** evita barra de rolagem indesejada na fonte de navegador do OBS[cite: 25, 26].
+
+Se você tiver mais de 24 ou 30 times em um único campeonato de pontos corridos e quiser ainda mais espaço, posso ajustar para 3 colunas quando passar de 20 times — quer que eu faça isso?
