@@ -33,7 +33,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 16px;
+            padding: 14px;
         }
 
         .overlay-shell {
@@ -61,7 +61,7 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 14px;
-            padding: 14px 24px;
+            padding: 14px 22px;
             background: rgba(0, 0, 0, 0.32);
             border-bottom: 1px solid rgba(255, 255, 255, 0.12);
             flex-shrink: 0;
@@ -111,7 +111,7 @@
         .overlay-body {
             flex: 1;
             min-height: 0;
-            padding: 16px 24px 20px;
+            padding: 14px 22px 18px;
             overflow: hidden;
             display: flex;
             flex-direction: column;
@@ -293,7 +293,6 @@
             border-radius: 6px;
         }
 
-        /* Fase atual em destaque sem rolagem */
         .active-stage-banner {
             display: flex;
             justify-content: space-between;
@@ -301,25 +300,25 @@
             gap: 12px;
             padding: 8px 14px;
             border-radius: 10px;
-            background: rgba(245, 158, 11, 0.14);
-            border: 1px solid rgba(245, 158, 11, 0.4);
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(245, 158, 11, 0.45);
             margin-bottom: 12px;
             flex-shrink: 0;
         }
 
         .active-stage-label {
-            font-size: 17px;
+            font-size: 18px;
             font-weight: 900;
             text-transform: uppercase;
-            letter-spacing: 0.05em;
+            letter-spacing: 0.04em;
             color: #fbbf24;
         }
 
         .active-stage-count {
             font-size: 13px;
-            font-weight: 700;
+            font-weight: 800;
             color: var(--text);
-            opacity: 0.9;
+            white-space: nowrap;
         }
 
         .bracket-grid {
@@ -341,7 +340,7 @@
         }
 
         .matchup-card {
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(15, 23, 42, 0.88);
             border: 1px solid rgba(255, 255, 255, 0.12);
             border-radius: 10px;
             padding: 9px 12px;
@@ -404,15 +403,14 @@
         }
 
         .matchup-score {
-            font-size: 20px;
+            font-size: 21px;
             font-weight: 900;
-            min-width: 24px;
+            min-width: 26px;
             text-align: right;
             color: var(--accent);
             flex-shrink: 0;
         }
 
-        /* Modo compacto automático quando há muitos confrontos na fase */
         .bracket-grid.dense .matchup-card {
             padding: 6px 10px;
         }
@@ -440,7 +438,6 @@
             font-weight: 600;
         }
 
-        /* Responsivo para celular */
         @media (max-width: 1100px) {
             html, body {
                 overflow-y: auto;
@@ -489,7 +486,7 @@
             </div>
             <div class="header-controls">
                 <button type="button" class="mode-btn active" id="btn-mode-scorers">⚽ Artilharia &amp; Cartões</button>
-                <button type="button" class="mode-btn" id="btn-mode-bracket">🏆 Fase Atual / Mata-Mata</button>
+                <button type="button" class="mode-btn" id="btn-mode-bracket">🏆 Confrontos da Fase</button>
             </div>
         </div>
 
@@ -557,30 +554,51 @@
         let remoteVisible = true;
         let lastVisibilitySource = "global";
 
-        const knockoutKeywords = [
-            "mata-mata",
-            "mata mata",
-            "32avos",
-            "16avos",
-            "oitavas",
-            "quartas",
-            "semi",
-            "final"
-        ];
-
-        function isKnockoutStageName(stageName = "") {
-            const lower = String(stageName).toLowerCase();
-            return knockoutKeywords.some(k => lower.includes(k));
+        function normalizeStageText(str = "") {
+            return String(str)
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/\s+/g, " ")
+                .trim();
         }
 
-        function hasMatchResult(fx) {
-            const h = fx.result?.homeGoals ?? fx.homeGoals;
-            const a = fx.result?.awayGoals ?? fx.awayGoals;
-            return h !== undefined && h !== null && h !== "" && a !== undefined && a !== null && a !== "";
+        function getFixtureScore(fx, tId) {
+            let h = fx.result?.homeGoals ?? fx.homeGoals;
+            let a = fx.result?.awayGoals ?? fx.awayGoals;
+
+            const hasDirect = h !== undefined && h !== null && h !== "" && a !== undefined && a !== null && a !== "";
+            if (hasDirect) {
+                return { hasResult: true, homeGoals: Number(h), awayGoals: Number(a) };
+            }
+
+            // Fallback: busca placar atualizado na partida vinculada em matchesData
+            const matchedEntry = Object.values(matchesData || {}).find(m => {
+                if (!m) return false;
+                const mFxId = m.meta?.fixtureId || m.fixtureId || "";
+                const mTId = m.meta?.tournamentId || m.tournamentId || "";
+                if (mFxId && String(mFxId) === String(fx.id) && (!tId || !mTId || String(mTId) === String(tId))) {
+                    return true;
+                }
+                const mh = (m.config?.home?.name || "").trim().toLowerCase();
+                const ma = (m.config?.away?.name || "").trim().toLowerCase();
+                return mh && ma && mh === (fx.homeName || "").trim().toLowerCase() && ma === (fx.awayName || "").trim().toLowerCase();
+            });
+
+            if (matchedEntry && matchedEntry.stats?.home && matchedEntry.stats?.away) {
+                const mhGoals = Number(matchedEntry.stats.home.goals);
+                const maGoals = Number(matchedEntry.stats.away.goals);
+                const hasAnyEventOrFinish = Boolean(matchedEntry.finished) || mhGoals > 0 || maGoals > 0;
+                if (hasAnyEventOrFinish && !Number.isNaN(mhGoals) && !Number.isNaN(maGoals)) {
+                    return { hasResult: true, homeGoals: mhGoals, awayGoals: maGoals };
+                }
+            }
+
+            return { hasResult: false, homeGoals: null, awayGoals: null };
         }
 
-        function selectCurrentStageFixtures(fixtures, tournamentObj) {
-            if (!fixtures.length) return { stageTitle: "", items: [] };
+        function selectStageFixturesByIndex(fixtures, tournamentObj) {
+            if (!fixtures.length) return { stageTitle: "", items: [], isFallback: false };
 
             const normalized = fixtures.map((fx, idx) => ({
                 ...fx,
@@ -588,35 +606,33 @@
                 _idx: idx
             }));
 
-            // 1. Se já existem confrontos de mata-mata, prioriza apenas as fases de mata-mata
-            const knockoutItems = normalized.filter(fx => isKnockoutStageName(fx._stage));
-            if (knockoutItems.length > 0) {
-                const pendingKnockout = knockoutItems.filter(fx => !hasMatchResult(fx));
-                const sourceList = pendingKnockout.length > 0 ? pendingKnockout : knockoutItems;
-                const activeKnockoutStage = sourceList[sourceList.length - 1]._stage;
-                const stageItems = knockoutItems.filter(fx => fx._stage === activeKnockoutStage);
-                return { stageTitle: activeKnockoutStage, items: stageItems };
-            }
+            const selectedStageRaw = (tournamentObj?.activeStage || tournamentObj?.drawStageLabel || "").trim();
+            const selectedNorm = normalizeStageText(selectedStageRaw);
 
-            // 2. Se houver drawStageLabel definido e corresponder a alguma etapa, filtra por ela
-            const drawStage = (tournamentObj?.drawStageLabel || "").trim();
-            if (drawStage) {
-                const exactStageItems = normalized.filter(
-                    fx => fx._stage.toLowerCase() === drawStage.toLowerCase()
-                );
-                if (exactStageItems.length > 0) {
-                    return { stageTitle: exactStageItems[0]._stage, items: exactStageItems };
+            if (selectedNorm) {
+                // Correspondência exata ou por prefixo/contém (ex.: "1ª Rodada" bate com "Grupo A • 1ª Rodada" ou "1ª Rodada")
+                const exactMatches = normalized.filter(fx => normalizeStageText(fx._stage) === selectedNorm);
+                if (exactMatches.length > 0) {
+                    return { stageTitle: selectedStageRaw, items: exactMatches, isFallback: false };
+                }
+
+                const partialMatches = normalized.filter(fx => {
+                    const stNorm = normalizeStageText(fx._stage);
+                    return stNorm.includes(selectedNorm) || selectedNorm.includes(stNorm);
+                });
+                if (partialMatches.length > 0) {
+                    return { stageTitle: selectedStageRaw, items: partialMatches, isFallback: false };
                 }
             }
 
-            // 3. Caso contrário (ex.: fase de grupos / pontos corridos), pega a etapa/rodada em curso (com jogos pendentes ou a última gerada)
-            const pendingItems = normalized.filter(fx => !hasMatchResult(fx));
-            const currentStageName = pendingItems.length > 0
-                ? pendingItems[0]._stage
-                : normalized[normalized.length - 1]._stage;
-
-            const currentStageItems = normalized.filter(fx => fx._stage === currentStageName);
-            return { stageTitle: currentStageName, items: currentStageItems };
+            // Se a fase escolhida no index ainda não tiver confrontos cadastrados, mostra a última etapa disponível
+            const lastStage = normalized[normalized.length - 1]._stage;
+            const lastStageItems = normalized.filter(fx => fx._stage === lastStage);
+            return {
+                stageTitle: selectedStageRaw ? `${selectedStageRaw} (exibindo ${lastStage})` : lastStage,
+                items: lastStageItems,
+                isFallback: true
+            };
         }
 
         function applyViewMode(mode) {
@@ -719,7 +735,7 @@
             }
         }
 
-        function renderBracket(tournamentObj) {
+        function renderBracket(tId, tournamentObj) {
             const container = document.getElementById("bracket-stages");
             const bannerEl = document.getElementById("active-stage-banner");
             const stageLabelEl = document.getElementById("active-stage-label");
@@ -733,14 +749,14 @@
             if (!fixtures.length) {
                 bannerEl.style.display = "none";
                 container.className = "bracket-grid";
-                container.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">Nenhum confronto ou chaveamento gerado para este campeonato ainda.</div>`;
+                container.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">Nenhum confronto gerado para este campeonato ainda.</div>`;
                 return;
             }
 
-            const { stageTitle, items } = selectCurrentStageFixtures(fixtures, tournamentObj);
+            const { stageTitle, items } = selectStageFixturesByIndex(fixtures, tournamentObj);
 
             bannerEl.style.display = "flex";
-            stageLabelEl.textContent = `FASE EM CURSO: ${stageTitle}`;
+            stageLabelEl.textContent = `FASE: ${stageTitle}`;
             stageCountEl.textContent = `${items.length} confronto(s)`;
 
             container.className = "bracket-grid";
@@ -756,20 +772,25 @@
             container.innerHTML = items.map(fx => {
                 const homeTeam = teamsData[fx.homeTeamId] || {};
                 const awayTeam = teamsData[fx.awayTeamId] || {};
-                const homeScore = fx.result?.homeGoals ?? fx.homeGoals ?? "";
-                const awayScore = fx.result?.awayGoals ?? fx.awayGoals ?? "";
-                const hasResult = hasMatchResult(fx);
-                const homeWin = hasResult && Number(homeScore) > Number(awayScore);
-                const awayWin = hasResult && Number(awayScore) > Number(homeScore);
+                const score = getFixtureScore(fx, tId);
+                const hasResult = score.hasResult;
+                const homeScore = hasResult ? score.homeGoals : "-";
+                const awayScore = hasResult ? score.awayGoals : "-";
+                const homeWin = hasResult && score.homeGoals > score.awayGoals;
+                const awayWin = hasResult && score.awayGoals > score.homeGoals;
                 const winnerLabel = homeWin
-                    ? `Classificado: ${fx.homeName}`
-                    : (awayWin ? `Classificado: ${fx.awayName}` : "");
+                    ? `Vencedor: ${fx.homeName}`
+                    : (awayWin ? `Vencedor: ${fx.awayName}` : "");
+
+                const subParts = [];
+                if (fx.legLabel) subParts.push(fx.legLabel);
+                if (fx._stage && fx._stage !== stageTitle) subParts.push(fx._stage);
 
                 return `
                     <div class="matchup-card">
-                        ${(fx.legLabel || winnerLabel) ? `
+                        ${(subParts.length || winnerLabel) ? `
                             <div class="matchup-sub">
-                                <span>${fx.legLabel || ""}</span>
+                                <span>${subParts.join(" • ")}</span>
                                 <span class="winner-tag">${winnerLabel}</span>
                             </div>
                         ` : ""}
@@ -778,14 +799,14 @@
                                 ${crestHtml(homeTeam.logoUrl, fx.homeName)}
                                 <span>${fx.homeName || "A definir"}</span>
                             </div>
-                            <span class="matchup-score">${hasResult ? homeScore : "-"}</span>
+                            <span class="matchup-score">${homeScore}</span>
                         </div>
                         <div class="matchup-team ${awayWin ? "winner" : ""}">
                             <div class="matchup-left">
                                 ${crestHtml(awayTeam.logoUrl, fx.awayName)}
                                 <span>${fx.awayName || "A definir"}</span>
                             </div>
-                            <span class="matchup-score">${hasResult ? awayScore : "-"}</span>
+                            <span class="matchup-score">${awayScore}</span>
                         </div>
                     </div>
                 `;
@@ -808,7 +829,7 @@
             applyViewMode(effectiveView);
 
             renderScorersAndCards(tId, tObj);
-            renderBracket(tObj);
+            renderBracket(tId, tObj);
         }
 
         onValue(ref(db, "activeTournamentOverlayId"), (snap) => {

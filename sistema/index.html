@@ -966,11 +966,19 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Etapa / Fase Exibida no Overlay de Sorteio</label>
+                        <label>Fase em Curso (Exibida no Overlay)</label>
                         <select id="draw-stage-label-select">
+                            <option value="1ª Rodada">1ª Rodada</option>
+                            <option value="2ª Rodada">2ª Rodada</option>
+                            <option value="3ª Rodada">3ª Rodada</option>
+                            <option value="4ª Rodada">4ª Rodada</option>
+                            <option value="5ª Rodada">5ª Rodada</option>
+                            <option value="Fase de Grupos">Fase de Grupos</option>
                             <option value="Sorteio Analógico • Bolinhas e Grupos">Sorteio Analógico • Bolinhas e Grupos</option>
                             <option value="Formação de Grupos">Formação de Grupos</option>
                             <option value="Grupos Definidos">Grupos Definidos</option>
+                            <option value="32avos de Final">32avos de Final</option>
+                            <option value="16avos de Final">16avos de Final</option>
                             <option value="Oitavas de Final">Oitavas de Final</option>
                             <option value="Quartas de Final">Quartas de Final</option>
                             <option value="Semifinal">Semifinal</option>
@@ -2135,6 +2143,7 @@
             const stageLabel = document.getElementById('draw-stage-label-select').value;
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
+                activeStage: stageLabel,
                 drawStageLabel: stageLabel,
                 lastDrawAt: Date.now()
             });
