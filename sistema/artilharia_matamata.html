@@ -559,8 +559,24 @@
                 .toLowerCase()
                 .normalize("NFD")
                 .replace(/[\u0300-\u036f]/g, "")
+                .replace(/º|ª/g, "")
                 .replace(/\s+/g, " ")
                 .trim();
+        }
+
+        function extractRoundNumber(text = "") {
+            const norm = normalizeStageText(text);
+            const match = norm.match(/\b(\d+)\s*(?:a\s*)?rodada\b/) || norm.match(/\brodada\s*(\d+)\b/);
+            return match ? match[1] : "";
+        }
+
+        function isGroupStageSelection(normSelection) {
+            return (
+                normSelection.includes("grupo") ||
+                normSelection.includes("grupos") ||
+                normSelection.includes("sorteio analogico") ||
+                normSelection.includes("bolinhas")
+            );
         }
 
         function getFixtureScore(fx, tId) {
@@ -610,12 +626,22 @@
             const selectedNorm = normalizeStageText(selectedStageRaw);
 
             if (selectedNorm) {
-                // Correspondência exata ou por prefixo/contém (ex.: "1ª Rodada" bate com "Grupo A • 1ª Rodada" ou "1ª Rodada")
+                // 1) Correspondência exata normalizada
                 const exactMatches = normalized.filter(fx => normalizeStageText(fx._stage) === selectedNorm);
                 if (exactMatches.length > 0) {
                     return { stageTitle: selectedStageRaw, items: exactMatches, isFallback: false };
                 }
 
+                // 2) Correspondência por número de rodada (ex.: "3ª Rodada" <-> "Grupo H • Rodada 3")
+                const selectedRoundNum = extractRoundNumber(selectedNorm);
+                if (selectedRoundNum) {
+                    const roundMatches = normalized.filter(fx => extractRoundNumber(fx._stage) === selectedRoundNum);
+                    if (roundMatches.length > 0) {
+                        return { stageTitle: selectedStageRaw, items: roundMatches, isFallback: false };
+                    }
+                }
+
+                // 3) Correspondência por trecho/contém (ex.: "Oitavas de Final" <-> "Oitavas - Jogo 1")
                 const partialMatches = normalized.filter(fx => {
                     const stNorm = normalizeStageText(fx._stage);
                     return stNorm.includes(selectedNorm) || selectedNorm.includes(stNorm);
@@ -623,13 +649,21 @@
                 if (partialMatches.length > 0) {
                     return { stageTitle: selectedStageRaw, items: partialMatches, isFallback: false };
                 }
+
+                // 4) Se escolheu uma opção de grupos/sorteio e existem confrontos de grupos, exibe os confrontos de grupo
+                if (isGroupStageSelection(selectedNorm)) {
+                    const groupMatches = normalized.filter(fx => normalizeStageText(fx._stage).includes("grupo"));
+                    if (groupMatches.length > 0) {
+                        return { stageTitle: selectedStageRaw, items: groupMatches, isFallback: false };
+                    }
+                }
             }
 
-            // Se a fase escolhida no index ainda não tiver confrontos cadastrados, mostra a última etapa disponível
+            // Se a fase escolhida não tiver confrontos correspondentes ainda, mostra a última etapa disponível sinalizando o fallback
             const lastStage = normalized[normalized.length - 1]._stage;
             const lastStageItems = normalized.filter(fx => fx._stage === lastStage);
             return {
-                stageTitle: selectedStageRaw ? `${selectedStageRaw} (exibindo ${lastStage})` : lastStage,
+                stageTitle: selectedStageRaw ? `${selectedStageRaw} • Sem jogos nesta fase (mostrando ${lastStage})` : lastStage,
                 items: lastStageItems,
                 isFallback: true
             };
