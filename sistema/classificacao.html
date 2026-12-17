@@ -172,13 +172,16 @@
         let activeId = "";
 
         onValue(ref(db, "activeStandingsTournamentId"), (snap) => {
-            activeId = snap.val() || "";
+            const val = snap.val() || "";
+            if (val) activeId = val;
             renderStandingsOverlay();
         });
 
         onValue(ref(db, "tournaments"), (snap) => {
             tournaments = snap.val() || {};
-            if (!activeId) activeId = Object.keys(tournaments)[0] || "";
+            if (!activeId || !tournaments[activeId]) {
+                activeId = Object.keys(tournaments)[0] || "";
+            }
             renderStandingsOverlay();
         });
 
@@ -256,6 +259,12 @@
             const { general, byGroup } = calculateTournamentStandings(activeId, t, teams, matches);
             const bodyEl = document.getElementById("overlay-standings-body");
             const groupKeys = Object.keys(byGroup).sort();
+
+            const hasAnyRow = groupKeys.some(gk => (byGroup[gk] || []).length > 0) || (general && general.length > 0);
+            if (!hasAnyRow) {
+                bodyEl.innerHTML = `<div class="group-panel"><div style="opacity:0.7; font-size:16px; text-align:center; padding:20px;">Nenhum time ou partida registrada para ${t.name || "este campeonato"}.</div></div>`;
+                return;
+            }
 
             if (t.format === "misto" && groupKeys.length > 0) {
                 bodyEl.innerHTML = `<div class="groups-layout">${

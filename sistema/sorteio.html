@@ -288,17 +288,16 @@
 
         let allTournaments = {};
         let selectedTournamentId = "";
-        let unsubscribeActive = null;
 
         onValue(ref(db, 'activeDrawTournamentId'), (snap) => {
-            selectedTournamentId = snap.val() || "";
+            const val = snap.val() || "";
+            if (val) selectedTournamentId = val;
             renderOverlay();
         });
 
-        if (typeof unsubscribeActive === 'function') unsubscribeActive();
-        unsubscribeActive = onValue(ref(db, 'tournaments'), (snap) => {
+        onValue(ref(db, 'tournaments'), (snap) => {
             allTournaments = snap.val() || {};
-            if (!selectedTournamentId) {
+            if (!selectedTournamentId || !allTournaments[selectedTournamentId]) {
                 selectedTournamentId = Object.keys(allTournaments)[0] || "";
             }
             renderOverlay();
