@@ -2122,7 +2122,8 @@
                 if (t.groupCount) document.getElementById('draw-group-count').value = String(t.groupCount);
                 document.getElementById('draw-double-leg').value = t.legMode === "double" ? "true" : "false";
                 if (t.drawType) document.getElementById('draw-type-select').value = t.drawType;
-                if (t.drawStageLabel) document.getElementById('draw-stage-label-select').value = t.drawStageLabel;
+                const currentStage = t.activeStage || t.drawStageLabel;
+                if (currentStage) document.getElementById('draw-stage-label-select').value = currentStage;
             }
             renderDrawBoard();
         });
@@ -2162,11 +2163,12 @@
             const current = Boolean(tournamentsData[tid].showOverlay);
             const nextShow = forceShow !== null ? Boolean(forceShow) : !current;
             const drawTypeVal = document.getElementById('draw-type-select')?.value || tournamentsData[tid].drawType || "sistema";
-            const drawStageLabel = document.getElementById('draw-stage-label-select')?.value || tournamentsData[tid].drawStageLabel || "Sorteio";
+            const drawStageLabel = document.getElementById('draw-stage-label-select')?.value || tournamentsData[tid].activeStage || tournamentsData[tid].drawStageLabel || "1ª Rodada";
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 showOverlay: nextShow,
                 drawType: drawTypeVal,
+                activeStage: drawStageLabel,
                 drawStageLabel,
                 lastDrawAt: Date.now()
             });
@@ -2195,11 +2197,12 @@
 
             const groupCount = parseInt(document.getElementById('draw-group-count').value, 10) || (t.groupCount || 4);
             const groups = assignTeamToGroup(t.groups || {}, { id: teamId, ...tm }, targetGroup, groupCount);
-            const stageLabel = document.getElementById('draw-stage-label-select')?.value || t.drawStageLabel || "Sorteio Analógico • Bolinhas e Grupos";
+            const stageLabel = document.getElementById('draw-stage-label-select')?.value || t.activeStage || t.drawStageLabel || "Sorteio Analógico • Bolinhas e Grupos";
 
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 drawType: "analogico",
+                activeStage: stageLabel,
                 drawStageLabel: stageLabel,
                 groups,
                 analogLastPick: {
@@ -2282,6 +2285,7 @@
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 drawType: "sistema",
+                activeStage: stageLabel,
                 drawStageLabel: stageLabel,
                 groups,
                 lastDrawAt: Date.now()
@@ -2311,10 +2315,11 @@
                 fixtures = generateKnockoutBracket(teams, mode, doubleLeg);
             }
 
-            const firstStage = fixtures[0]?.round || fixtures[0]?.stage || document.getElementById('draw-stage-label-select')?.value || "Confrontos";
+            const firstStage = document.getElementById('draw-stage-label-select')?.value || fixtures[0]?.round || fixtures[0]?.stage || "1ª Rodada";
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 bracketMode: mode,
+                activeStage: firstStage,
                 drawStageLabel: firstStage,
                 fixtures,
                 lastBracketAt: Date.now()
@@ -2417,8 +2422,12 @@
             }
 
             const updatedFixtures = [...fixtures, ...created];
+            const stageSelect = document.getElementById('draw-stage-label-select');
+            if (stageSelect) stageSelect.value = nextStageName;
+
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
+                activeStage: nextStageName,
                 drawStageLabel: nextStageName,
                 fixtures: updatedFixtures,
                 lastBracketAt: Date.now()
@@ -2473,8 +2482,8 @@
             const t = tournamentsData[tid];
             if (statusTextEl) {
                 const isOn = Boolean(t.showOverlay);
-                const stageLbl = t.drawStageLabel || "Sorteio";
-                statusTextEl.textContent = `Status: ${isOn ? "AO VIVO NO OBS" : "Oculto"} • Etapa: ${stageLbl}`;
+                const stageLbl = t.activeStage || t.drawStageLabel || "1ª Rodada";
+                statusTextEl.textContent = `Status: ${isOn ? "AO VIVO NO OBS" : "Oculto"} • Fase Ativa: ${stageLbl}`;
                 statusTextEl.style.color = isOn ? "var(--sucesso)" : "var(--texto-mutado)";
             }
             if (lastPickEl) {
@@ -3042,3 +3051,6 @@
     </script>
 </body>
 </html>
+```[cite: 23]
+
+Se algum botão ou campo não se comportou como você esperava, me diz qual foi o erro que ajustamos na hora.
