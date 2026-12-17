@@ -1,237 +1,206 @@
 <!DOCTYPE html>
-<html lang="pt-PT">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AllFutebol - Gestão, Sorteio e Transmissão (Fase 5)</title>
+    <title>AllFutebol • Gerenciador de Transmissão</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
 
         :root {
-            --bg-principal: #0f172a;
-            --bg-card: #1e293b;
-            --bg-input: #334155;
-            --texto: #f8fafc;
-            --texto-mutado: #94a3b8;
+            --fundo: #0f172a;
+            --card: #1e293b;
             --primaria: #3b82f6;
             --sucesso: #10b981;
-            --perigo: #ef4444;
             --alerta: #f59e0b;
+            --perigo: #ef4444;
+            --texto: #f8fafc;
+            --texto-mutado: #94a3b8;
         }
+
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
-            padding: 20px;
-            background-color: var(--bg-principal);
-            color: var(--texto);
+            padding: 16px;
             font-family: 'Inter', sans-serif;
-            box-sizing: border-box;
+            background: var(--fundo);
+            color: var(--texto);
         }
-
-        *, *:before, *:after { box-sizing: inherit; }
-        h1, h2, h3, h4 { margin: 0; padding-bottom: 10px; }
 
         #login-overlay {
             position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: var(--bg-principal);
+            inset: 0;
+            background: rgba(15, 23, 42, 0.96);
             display: flex;
-            justify-content: center;
             align-items: center;
+            justify-content: center;
             z-index: 9999;
+            padding: 16px;
         }
-
         .login-card {
-            background: var(--bg-card);
-            padding: 30px;
-            border-radius: 8px;
-            border: 1px solid #475569;
+            background: var(--card);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 28px;
             width: 100%;
             max-width: 400px;
             text-align: center;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
         }
 
-        #main-content { display: none; max-width: 1520px; margin: 0 auto; }
+        #main-content {
+            display: none;
+            max-width: 1380px;
+            margin: 0 auto;
+        }
 
         .top-nav {
             display: flex;
-            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            gap: 12px;
-            background: #111827;
-            padding: 14px 20px;
-            border-radius: 8px;
-            border: 1px solid #475569;
-            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 14px;
+            background: var(--card);
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 14px 18px;
+            margin-bottom: 18px;
         }
-
-        .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+        .nav-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
         .nav-tab {
-            background: #1e293b;
-            border: 1px solid #475569;
+            background: #0f172a;
             color: var(--texto);
+            border: 1px solid #334155;
             padding: 9px 14px;
-            border-radius: 6px;
+            border-radius: 7px;
+            font-weight: 700;
+            font-size: 13px;
             cursor: pointer;
-            font-weight: 600;
+            transition: all 0.2s ease;
         }
         .nav-tab.active {
             background: var(--primaria);
             border-color: #93c5fd;
+            color: #fff;
         }
 
         .tab-panel { display: none; }
         .tab-panel.active { display: block; }
 
-        .collapsible-container {
-            background: var(--bg-card);
-            border-radius: 8px;
-            margin-bottom: 20px;
-            overflow: hidden;
-            border: 1px solid #475569;
+        .card {
+            background: var(--card);
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 18px;
+            margin-bottom: 18px;
         }
-
-        .collapsible-header {
-            background: #111827;
-            padding: 15px 20px;
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            user-select: none;
-        }
-
-        .collapsible-header h2 { padding: 0; font-size: 18px; color: var(--primaria); }
-        .collapsible-content { padding: 20px; display: block; }
-        .collapsible-content.minimized { display: none; }
-
-        .grid-config {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-            gap: 18px;
-        }
-
+        h2, h3, h4 { margin: 0 0 10px 0; }
         .form-group {
-            margin-bottom: 14px;
             display: flex;
             flex-direction: column;
+            gap: 5px;
+            margin-bottom: 12px;
         }
-
         label {
             font-size: 12px;
+            font-weight: 700;
             color: var(--texto-mutado);
-            margin-bottom: 5px;
-            font-weight: 600;
         }
-
         input, select, textarea {
-            background: var(--bg-input);
-            border: 1px solid #475569;
+            background: #0f172a;
             color: var(--texto);
-            padding: 8px 12px;
-            border-radius: 4px;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 9px 10px;
             font-size: 14px;
             font-family: inherit;
         }
-
-        input[type="color"] {
-            padding: 0;
-            width: 100%;
-            height: 38px;
-            border: 1px solid #475569;
-            border-radius: 6px;
-            cursor: pointer;
-            background: none;
-        }
-
-        .color-pickers { display: flex; gap: 10px; }
-
         button {
             background: var(--primaria);
-            color: white;
+            color: #fff;
             border: none;
-            padding: 10px 15px;
-            border-radius: 4px;
-            font-weight: 600;
+            border-radius: 6px;
+            padding: 9px 14px;
+            font-size: 13px;
+            font-weight: 700;
             cursor: pointer;
-            transition: opacity 0.2s;
         }
-        button:hover { opacity: 0.9; }
-        .btn-success { background: var(--sucesso); color: #06281e; }
-        .btn-danger { background: var(--perigo); }
+        button:hover { opacity: 0.92; }
+        .btn-success { background: var(--sucesso); }
         .btn-warning { background: var(--alerta); color: #0f172a; }
-        .btn-muted { background: #475569; }
+        .btn-danger { background: var(--perigo); }
+        .btn-muted { background: #334155; }
         .btn-sm { padding: 6px 10px; font-size: 12px; }
 
-        .card {
-            background: var(--bg-card);
-            padding: 20px;
-            border-radius: 8px;
-            border: 1px solid #475569;
-            margin-bottom: 20px;
+        .grid-config {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
         }
+        .color-pickers { display: flex; gap: 10px; }
+        .color-pickers input[type="color"] { width: 52px; height: 36px; padding: 2px; cursor: pointer; }
+
+        .collapsible-container {
+            background: var(--card);
+            border: 1px solid #334155;
+            border-radius: 10px;
+            margin-bottom: 18px;
+            overflow: hidden;
+        }
+        .collapsible-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 18px;
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.55);
+        }
+        .collapsible-header h2 { margin: 0; font-size: 16px; }
+        .collapsible-content { padding: 18px; }
+        .collapsible-content.minimized { display: none; }
 
         .live-container {
             display: grid;
-            grid-template-columns: 1fr 2fr 1fr;
-            gap: 20px;
-            margin-bottom: 20px;
+            grid-template-columns: 1fr 310px 1fr;
+            gap: 16px;
+            margin-bottom: 18px;
         }
-
-        @media (max-width: 1024px) {
+        @media (max-width: 980px) {
             .live-container { grid-template-columns: 1fr; }
         }
-
-        .timer-center {
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .display-tempo {
-            font-size: 48px;
-            font-family: monospace;
-            font-weight: 800;
-            margin: 10px 0;
-            color: var(--sucesso);
-        }
-
-        .display-acrescimo {
-            font-size: 20px;
-            font-weight: bold;
-            color: var(--alerta);
-            margin-top: -5px;
-            margin-bottom: 10px;
-        }
-
-        .timer-controls { display: flex; gap: 10px; margin-bottom: 15px; }
-        .manual-time { display: flex; gap: 5px; max-width: 220px; }
-
         .stat-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 12px;
-            padding-bottom: 8px;
-            border-bottom: 1px solid #334155;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
         }
-        .stat-actions { display: flex; gap: 5px; align-items: center; }
-        .stat-value {
-            font-size: 18px;
-            font-weight: 800;
-            min-width: 30px;
+        .stat-actions { display: flex; align-items: center; gap: 8px; }
+        .stat-value { min-width: 24px; text-align: center; font-weight: 800; font-size: 16px; }
+
+        .timer-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
             text-align: center;
         }
+        .display-tempo { font-size: 48px; font-weight: 900; letter-spacing: 0.04em; margin: 6px 0; }
+        .display-acrescimo { font-size: 22px; font-weight: 800; color: var(--alerta); margin-bottom: 6px; }
+        .timer-controls { display: flex; gap: 8px; margin-bottom: 12px; }
+        .manual-time { display: flex; gap: 6px; justify-content: center; }
 
         .live-score-board {
             display: flex;
-            justify-content: space-around;
+            justify-content: center;
             align-items: center;
-            background: #111827;
+            background: var(--card);
+            border: 1px solid #334155;
             padding: 15px;
             border-radius: 6px;
             margin-bottom: 20px;
@@ -312,18 +281,8 @@
             box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
         }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-            font-size: 14px;
-        }
-        th, td {
-            border-bottom: 1px solid #334155;
-            padding: 10px 8px;
-            text-align: left;
-            vertical-align: middle;
-        }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+        th, td { border-bottom: 1px solid #334155; padding: 10px 8px; text-align: left; vertical-align: middle; }
         th { color: var(--texto-mutado); font-size: 12px; text-transform: uppercase; }
         .table-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
         .badge-pill {
@@ -334,7 +293,6 @@
             font-weight: 700;
             background: #334155;
         }
-
         .crest-thumb {
             width: 30px;
             height: 30px;
@@ -344,21 +302,13 @@
             border: 1px solid rgba(255,255,255,0.12);
             padding: 2px;
         }
-
         .groups-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
             gap: 15px;
             margin-top: 12px;
         }
-
-        .group-box {
-            background: #111827;
-            border: 1px solid #334155;
-            border-radius: 8px;
-            padding: 14px;
-        }
-
+        .group-box { background: #111827; border: 1px solid #334155; border-radius: 8px; padding: 14px; }
         .group-team-item {
             display: flex;
             align-items: center;
@@ -378,12 +328,7 @@
         @media (max-width: 900px) {
             .quick-events-grid { grid-template-columns: 1fr; }
         }
-        .team-roster-panel {
-            background: #111827;
-            border: 1px solid #334155;
-            border-radius: 8px;
-            padding: 14px;
-        }
+        .team-roster-panel { background: #111827; border: 1px solid #334155; border-radius: 8px; padding: 14px; }
         .team-roster-header {
             display: flex;
             justify-content: space-between;
@@ -419,23 +364,9 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .roster-player-actions {
-            display: flex;
-            gap: 4px;
-            flex-shrink: 0;
-        }
-        .btn-ev {
-            padding: 5px 8px;
-            font-size: 12px;
-            line-height: 1;
-            border-radius: 4px;
-        }
-        .score-mini-input {
-            width: 52px;
-            padding: 5px 6px;
-            text-align: center;
-            font-weight: 700;
-        }
+        .roster-player-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .btn-ev { padding: 5px 8px; font-size: 12px; line-height: 1; border-radius: 4px; }
+        .score-mini-input { width: 52px; padding: 5px 6px; text-align: center; font-weight: 700; }
         .fixture-picker-bar {
             background: #111827;
             border: 1px solid var(--primaria);
@@ -519,7 +450,6 @@
                     <span id="status-icon">▲ Clique para Minimizar</span>
                 </div>
                 <div class="collapsible-content" id="config-content">
-
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 20px; background: #111827; padding: 15px; border-radius: 6px;">
                         <div class="form-group" style="margin:0;">
                             <label>Partida no Firebase</label>
@@ -554,37 +484,16 @@
                                     <button type="button" class="btn-sm" id="btn-apply-home">Carregar</button>
                                 </div>
                             </div>
-                            <div class="form-group">
-                                <label>Nome do Time</label>
-                                <input type="text" id="home-name" value="Casa">
-                            </div>
-                            <div class="form-group">
-                                <label>Nome Reduzido (Ex: CRU)</label>
-                                <input type="text" id="home-short-name" value="CAS" maxlength="5">
-                            </div>
-                            <div class="form-group">
-                                <label>Link do Brasão (URL)</label>
-                                <input type="url" id="home-logo-url" placeholder="https://.../brasao-casa.png">
-                            </div>
+                            <div class="form-group"><label>Nome do Time</label><input type="text" id="home-name" value="Casa"></div>
+                            <div class="form-group"><label>Nome Reduzido (Ex: CRU)</label><input type="text" id="home-short-name" value="CAS" maxlength="5"></div>
+                            <div class="form-group"><label>Link do Brasão (URL)</label><input type="url" id="home-logo-url" placeholder="https://.../brasao-casa.png"></div>
                             <div class="form-group">
                                 <label>Cores do Uniforme</label>
-                                <div class="color-pickers">
-                                    <input type="color" id="home-color1" value="#3b82f6">
-                                    <input type="color" id="home-color2" value="#ffffff">
-                                </div>
+                                <div class="color-pickers"><input type="color" id="home-color1" value="#3b82f6"><input type="color" id="home-color2" value="#ffffff"></div>
                             </div>
-                            <div class="form-group">
-                                <label>Técnico</label>
-                                <input type="text" id="home-coach" value="">
-                            </div>
-                            <div class="form-group">
-                                <label>Esquema Tático</label>
-                                <select id="home-tactic"></select>
-                            </div>
-                            <div class="form-group">
-                                <label>Jogadores (1 por linha - Primeiros 11 são Titulares)</label>
-                                <textarea id="home-players" rows="6" placeholder="1 - Goleiro&#10;2 - Lateral..."></textarea>
-                            </div>
+                            <div class="form-group"><label>Técnico</label><input type="text" id="home-coach" value=""></div>
+                            <div class="form-group"><label>Esquema Tático</label><select id="home-tactic"></select></div>
+                            <div class="form-group"><label>Jogadores (1 por linha - Primeiros 11 são Titulares)</label><textarea id="home-players" rows="6" placeholder="1 - Goleiro&#10;2 - Lateral..."></textarea></div>
                         </div>
 
                         <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: 6px;">
@@ -596,37 +505,16 @@
                                     <button type="button" class="btn-sm" id="btn-apply-away">Carregar</button>
                                 </div>
                             </div>
-                            <div class="form-group">
-                                <label>Nome do Time</label>
-                                <input type="text" id="away-name" value="Visitante">
-                            </div>
-                            <div class="form-group">
-                                <label>Nome Reduzido (Ex: AMG)</label>
-                                <input type="text" id="away-short-name" value="VIS" maxlength="5">
-                            </div>
-                            <div class="form-group">
-                                <label>Link do Brasão (URL)</label>
-                                <input type="url" id="away-logo-url" placeholder="https://.../brasao-visitante.png">
-                            </div>
+                            <div class="form-group"><label>Nome do Time</label><input type="text" id="away-name" value="Visitante"></div>
+                            <div class="form-group"><label>Nome Reduzido (Ex: AMG)</label><input type="text" id="away-short-name" value="VIS" maxlength="5"></div>
+                            <div class="form-group"><label>Link do Brasão (URL)</label><input type="url" id="away-logo-url" placeholder="https://.../brasao-visitante.png"></div>
                             <div class="form-group">
                                 <label>Cores do Uniforme</label>
-                                <div class="color-pickers">
-                                    <input type="color" id="away-color1" value="#ef4444">
-                                    <input type="color" id="away-color2" value="#ffffff">
-                                </div>
+                                <div class="color-pickers"><input type="color" id="away-color1" value="#ef4444"><input type="color" id="away-color2" value="#ffffff"></div>
                             </div>
-                            <div class="form-group">
-                                <label>Técnico</label>
-                                <input type="text" id="away-coach" value="">
-                            </div>
-                            <div class="form-group">
-                                <label>Esquema Tático</label>
-                                <select id="away-tactic"></select>
-                            </div>
-                            <div class="form-group">
-                                <label>Jogadores (1 por linha - Primeiros 11 são Titulares)</label>
-                                <textarea id="away-players" rows="6" placeholder="1 - Goleiro&#10;2 - Lateral..."></textarea>
-                            </div>
+                            <div class="form-group"><label>Técnico</label><input type="text" id="away-coach" value=""></div>
+                            <div class="form-group"><label>Esquema Tático</label><select id="away-tactic"></select></div>
+                            <div class="form-group"><label>Jogadores (1 por linha - Primeiros 11 são Titulares)</label><textarea id="away-players" rows="6" placeholder="1 - Goleiro&#10;2 - Lateral..."></textarea></div>
                         </div>
 
                         <div style="background: rgba(59, 130, 246, 0.05); padding: 15px; border-radius: 6px; border: 1px dashed var(--primaria);">
@@ -639,18 +527,9 @@
                                     <option value="monolith">Solid Monolith (Imponente &amp; Brutalista)</option>
                                 </select>
                             </div>
-                            <div class="form-group">
-                                <label>Cor Principal</label>
-                                <input type="color" id="design-color-primary" value="#1e1b4b">
-                            </div>
-                            <div class="form-group">
-                                <label>Cor Secundária</label>
-                                <input type="color" id="design-color-secondary" value="#0f172a">
-                            </div>
-                            <div class="form-group">
-                                <label>Cor de Destaque / Accent</label>
-                                <input type="color" id="design-color-accent" value="#f59e0b">
-                            </div>
+                            <div class="form-group"><label>Cor Principal</label><input type="color" id="design-color-primary" value="#1e1b4b"></div>
+                            <div class="form-group"><label>Cor Secundária</label><input type="color" id="design-color-secondary" value="#0f172a"></div>
+                            <div class="form-group"><label>Cor de Destaque / Accent</label><input type="color" id="design-color-accent" value="#f59e0b"></div>
                         </div>
                     </div>
 
@@ -741,9 +620,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom: 8px;">
                     <div>
                         <h3 style="color: var(--sucesso); padding-bottom: 2px;">⚡ EVENTOS RÁPIDOS POR JOGADOR (1 CLIQUE)</h3>
-                        <span style="font-size: 12px; color: var(--texto-mutado);">
-                            Legenda: <b>⚽</b> Gol • <b>👟</b> Assistência • <b>🟨</b> Cartão Amarelo • <b>🟥</b> Cartão Vermelho • <b>⚠️</b> Falta
-                        </span>
+                        <span style="font-size: 12px; color: var(--texto-mutado);">Legenda: <b>⚽</b> Gol • <b>👟</b> Assistência • <b>🟨</b> Cartão Amarelo • <b>🟥</b> Cartão Vermelho • <b>⚠️</b> Falta</span>
                     </div>
                     <button id="btn-undo-last-event" class="btn-sm btn-muted">↩️ Desfazer Último Evento</button>
                 </div>
@@ -843,12 +720,32 @@
             <div class="card" style="border-color: var(--alerta);">
                 <h3 style="color: var(--alerta); font-size: 18px; padding-bottom: 6px;">🏆 CONTROLE DE OVERLAYS DE CAMPEONATO NO OBS</h3>
                 <p style="color: var(--texto-mutado); font-size: 13px; margin-top: 0;">
-                    Selecione o campeonato alvo e alterne os overlays de classificação, sorteio, artilharia ou mata-mata em um único painel.
+                    Selecione o campeonato alvo, defina a fase em curso e alterne os overlays de classificação, sorteio, artilharia ou mata-mata em um único painel.
                 </p>
                 <div class="grid-config" style="align-items: end;">
                     <div class="form-group" style="margin: 0;">
                         <label>Campeonato Alvo</label>
                         <select id="overlay-tournament-select"></select>
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label>Fase em Curso (Exibida no Overlay)</label>
+                        <select id="overlay-stage-label-select">
+                            <option value="1ª Rodada">1ª Rodada</option>
+                            <option value="2ª Rodada">2ª Rodada</option>
+                            <option value="3ª Rodada">3ª Rodada</option>
+                            <option value="4ª Rodada">4ª Rodada</option>
+                            <option value="5ª Rodada">5ª Rodada</option>
+                            <option value="Fase de Grupos">Fase de Grupos</option>
+                            <option value="Sorteio Analógico • Bolinhas e Grupos">Sorteio Analógico • Bolinhas e Grupos</option>
+                            <option value="Formação de Grupos">Formação de Grupos</option>
+                            <option value="Grupos Definidos">Grupos Definidos</option>
+                            <option value="32avos de Final">32avos de Final</option>
+                            <option value="16avos de Final">16avos de Final</option>
+                            <option value="Oitavas de Final">Oitavas de Final</option>
+                            <option value="Quartas de Final">Quartas de Final</option>
+                            <option value="Semifinal">Semifinal</option>
+                            <option value="Final">Final</option>
+                        </select>
                     </div>
                     <div class="form-group" style="margin: 0;">
                         <label>Classificação (Geral / Grupos)</label>
@@ -872,14 +769,8 @@
                 <h3>🏆 Cadastrar / Editar Campeonato</h3>
                 <input type="hidden" id="tourn-edit-id">
                 <div class="grid-config">
-                    <div class="form-group">
-                        <label>Nome do Campeonato</label>
-                        <input type="text" id="tourn-name" placeholder="Ex: Copa Regional 2026">
-                    </div>
-                    <div class="form-group">
-                        <label>Temporada / Ano</label>
-                        <input type="text" id="tourn-season" value="2026">
-                    </div>
+                    <div class="form-group"><label>Nome do Campeonato</label><input type="text" id="tourn-name" placeholder="Ex: Copa Regional 2026"></div>
+                    <div class="form-group"><label>Temporada / Ano</label><input type="text" id="tourn-season" value="2026"></div>
                     <div class="form-group">
                         <label>Formato do Campeonato</label>
                         <select id="tourn-format">
@@ -922,16 +813,7 @@
             <div class="card">
                 <h3>📋 Campeonatos Cadastrados</h3>
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Nome</th>
-                            <th>Temporada</th>
-                            <th>Formato</th>
-                            <th>Chaveamento</th>
-                            <th>Confronto</th>
-                            <th>Ações</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Nome</th><th>Temporada</th><th>Formato</th><th>Chaveamento</th><th>Confronto</th><th>Ações</th></tr></thead>
                     <tbody id="tournaments-tbody"></tbody>
                 </table>
             </div>
@@ -954,35 +836,12 @@
             <div class="card">
                 <h3>🎲 Motor de Sorteio, Grupos e Chaveamentos</h3>
                 <div class="grid-config">
-                    <div class="form-group">
-                        <label>Selecionar Campeonato</label>
-                        <select id="draw-tournament-select"></select>
-                    </div>
+                    <div class="form-group"><label>Selecionar Campeonato</label><select id="draw-tournament-select"></select></div>
                     <div class="form-group">
                         <label>Tipo de Sorteio</label>
                         <select id="draw-type-select">
                             <option value="sistema">Sorteio Automático pelo Sistema</option>
                             <option value="analogico">Sorteio Analógico (Marcação Manual por Grupo)</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Fase em Curso (Exibida no Overlay)</label>
-                        <select id="draw-stage-label-select">
-                            <option value="1ª Rodada">1ª Rodada</option>
-                            <option value="2ª Rodada">2ª Rodada</option>
-                            <option value="3ª Rodada">3ª Rodada</option>
-                            <option value="4ª Rodada">4ª Rodada</option>
-                            <option value="5ª Rodada">5ª Rodada</option>
-                            <option value="Fase de Grupos">Fase de Grupos</option>
-                            <option value="Sorteio Analógico • Bolinhas e Grupos">Sorteio Analógico • Bolinhas e Grupos</option>
-                            <option value="Formação de Grupos">Formação de Grupos</option>
-                            <option value="Grupos Definidos">Grupos Definidos</option>
-                            <option value="32avos de Final">32avos de Final</option>
-                            <option value="16avos de Final">16avos de Final</option>
-                            <option value="Oitavas de Final">Oitavas de Final</option>
-                            <option value="Quartas de Final">Quartas de Final</option>
-                            <option value="Semifinal">Semifinal</option>
-                            <option value="Final">Final</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -1050,15 +909,7 @@
             <div class="card">
                 <h3>⚔️ Confrontos Gerados &amp; Placar Rápido</h3>
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Fase / Rodada</th>
-                            <th>Mandante</th>
-                            <th>Placar</th>
-                            <th>Visitante</th>
-                            <th>Ações</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Fase / Rodada</th><th>Mandante</th><th>Placar</th><th>Visitante</th><th>Ações</th></tr></thead>
                     <tbody id="draw-fixtures-tbody"></tbody>
                 </table>
             </div>
@@ -1070,22 +921,10 @@
                 <h3>🛡️ Cadastrar / Editar Time</h3>
                 <input type="hidden" id="team-edit-id">
                 <div class="grid-config">
-                    <div class="form-group">
-                        <label>Campeonato</label>
-                        <select id="team-tournament"></select>
-                    </div>
-                    <div class="form-group">
-                        <label>Nome do Time</label>
-                        <input type="text" id="team-name" placeholder="Ex: Atlético Norte">
-                    </div>
-                    <div class="form-group">
-                        <label>Sigla (até 5 letras)</label>
-                        <input type="text" id="team-short" maxlength="5" placeholder="Ex: ATN">
-                    </div>
-                    <div class="form-group">
-                        <label>Link do Brasão (URL)</label>
-                        <input type="url" id="team-logo" placeholder="https://.../brasao.png">
-                    </div>
+                    <div class="form-group"><label>Campeonato</label><select id="team-tournament"></select></div>
+                    <div class="form-group"><label>Nome do Time</label><input type="text" id="team-name" placeholder="Ex: Atlético Norte"></div>
+                    <div class="form-group"><label>Sigla (até 5 letras)</label><input type="text" id="team-short" maxlength="5" placeholder="Ex: ATN"></div>
+                    <div class="form-group"><label>Link do Brasão (URL)</label><input type="url" id="team-logo" placeholder="https://.../brasao.png"></div>
                     <div class="form-group">
                         <label>Pote (para Sorteio Direcionado)</label>
                         <select id="team-pot">
@@ -1094,20 +933,11 @@
                             <option value="0">Sem Pote / Livre</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label>Técnico</label>
-                        <input type="text" id="team-coach" placeholder="Nome do técnico">
-                    </div>
-                    <div class="form-group">
-                        <label>Esquema Tático Padrão</label>
-                        <select id="team-tactic"></select>
-                    </div>
+                    <div class="form-group"><label>Técnico</label><input type="text" id="team-coach" placeholder="Nome do técnico"></div>
+                    <div class="form-group"><label>Esquema Tático Padrão</label><select id="team-tactic"></select></div>
                     <div class="form-group">
                         <label>Cores do Uniforme</label>
-                        <div class="color-pickers">
-                            <input type="color" id="team-color1" value="#3b82f6">
-                            <input type="color" id="team-color2" value="#ffffff">
-                        </div>
+                        <div class="color-pickers"><input type="color" id="team-color1" value="#3b82f6"><input type="color" id="team-color2" value="#ffffff"></div>
                     </div>
                 </div>
                 <div class="table-actions">
@@ -1119,17 +949,7 @@
             <div class="card">
                 <h3>📋 Times Cadastrados</h3>
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Brasão</th>
-                            <th>Time</th>
-                            <th>Sigla</th>
-                            <th>Campeonato</th>
-                            <th>Pote</th>
-                            <th>Técnico</th>
-                            <th>Ações</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Brasão</th><th>Time</th><th>Sigla</th><th>Campeonato</th><th>Pote</th><th>Técnico</th><th>Ações</th></tr></thead>
                     <tbody id="teams-tbody"></tbody>
                 </table>
             </div>
@@ -1141,18 +961,9 @@
                 <h3>👟 Cadastrar / Editar Jogador</h3>
                 <input type="hidden" id="player-edit-id">
                 <div class="grid-config">
-                    <div class="form-group">
-                        <label>Time</label>
-                        <select id="player-team"></select>
-                    </div>
-                    <div class="form-group">
-                        <label>Número da Camisa</label>
-                        <input type="number" id="player-number" min="1" max="99" placeholder="Ex: 9">
-                    </div>
-                    <div class="form-group">
-                        <label>Nome do Jogador</label>
-                        <input type="text" id="player-name" placeholder="Ex: Lucas Silva">
-                    </div>
+                    <div class="form-group"><label>Time</label><select id="player-team"></select></div>
+                    <div class="form-group"><label>Número da Camisa</label><input type="number" id="player-number" min="1" max="99" placeholder="Ex: 9"></div>
+                    <div class="form-group"><label>Nome do Jogador</label><input type="text" id="player-name" placeholder="Ex: Lucas Silva"></div>
                     <div class="form-group">
                         <label>Posição</label>
                         <select id="player-pos">
@@ -1174,27 +985,12 @@
             <div class="card">
                 <h3>📊 Elenco e Métricas do Campeonato</h3>
                 <table>
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Jogador</th>
-                            <th>Time</th>
-                            <th>Posição</th>
-                            <th>Jogos</th>
-                            <th>Gols</th>
-                            <th>Assist.</th>
-                            <th>CA</th>
-                            <th>CV</th>
-                            <th>Faltas</th>
-                            <th>Ações</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>#</th><th>Jogador</th><th>Time</th><th>Posição</th><th>Jogos</th><th>Gols</th><th>Assist.</th><th>CA</th><th>CV</th><th>Faltas</th><th>Ações</th></tr></thead>
                     <tbody id="players-tbody"></tbody>
                 </table>
             </div>
         </div>
     </div>
-
     <script type="module">
         import { getDatabase, ref, set, update, onValue, push, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
         import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
@@ -1724,6 +1520,18 @@
 
         document.getElementById('btn-toggle-tourn-overlay-hub')?.addEventListener('click', toggleTournamentOverlayFromHub);
 
+        function syncOverlayStageSelectForTournament(tid) {
+            const stageSel = document.getElementById('overlay-stage-label-select');
+            if (!stageSel) return;
+            const t = tid && tournamentsData[tid] ? tournamentsData[tid] : null;
+            const stageVal = t?.activeStage || t?.drawStageLabel || "1ª Rodada";
+            if ([...stageSel.options].some(opt => opt.value === stageVal)) {
+                stageSel.value = stageVal;
+            } else {
+                stageSel.value = "1ª Rodada";
+            }
+        }
+
         function syncOverlayTournamentSelect() {
             const hubSel = document.getElementById('overlay-tournament-select');
             if (!hubSel) return;
@@ -1744,7 +1552,32 @@
             } else if (hubSel.options.length > 0) {
                 hubSel.selectedIndex = 0;
             }
+
+            syncOverlayStageSelectForTournament(hubSel.value);
         }
+
+        document.getElementById('overlay-tournament-select')?.addEventListener('change', (e) => {
+            const tid = e.target.value;
+            syncOverlayStageSelectForTournament(tid);
+            if (tid) {
+                set(ref(db, 'activeTournamentOverlayId'), tid);
+                set(ref(db, 'activeDrawTournamentId'), tid);
+                set(ref(db, 'activeStandingsTournamentId'), tid);
+            }
+        });
+
+        document.getElementById('overlay-stage-label-select')?.addEventListener('change', () => {
+            const tid = document.getElementById('overlay-tournament-select')?.value;
+            if (!tid || !tournamentsData[tid]) return;
+            const stageLabel = document.getElementById('overlay-stage-label-select').value;
+            set(ref(db, 'activeTournamentOverlayId'), tid);
+            set(ref(db, 'activeDrawTournamentId'), tid);
+            update(ref(db, `tournaments/${tid}`), {
+                activeStage: stageLabel,
+                drawStageLabel: stageLabel,
+                lastDrawAt: Date.now()
+            });
+        });
 
         function initListeners() {
             onValue(ref(db, 'tournamentOverlayView'), (snap) => {
@@ -1877,20 +1710,7 @@
 
             return `
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Pos</th>
-                            <th>Time</th>
-                            <th>PTS</th>
-                            <th>J</th>
-                            <th>V</th>
-                            <th>E</th>
-                            <th>D</th>
-                            <th>GP</th>
-                            <th>GC</th>
-                            <th>SG</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Pos</th><th>Time</th><th>PTS</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th></tr></thead>
                     <tbody>${bodyHtml}</tbody>
                 </table>
             `;
@@ -1967,6 +1787,7 @@
             });
             refreshTeamSelects(document.getElementById('match-tournament-select').value);
             refreshDrawnFixturesPicker();
+            syncOverlayStageSelectForTournament(document.getElementById('overlay-tournament-select')?.value);
             if (document.getElementById('draw-tournament-select').value) {
                 renderDrawBoard();
             }
@@ -2122,8 +1943,6 @@
                 if (t.groupCount) document.getElementById('draw-group-count').value = String(t.groupCount);
                 document.getElementById('draw-double-leg').value = t.legMode === "double" ? "true" : "false";
                 if (t.drawType) document.getElementById('draw-type-select').value = t.drawType;
-                const currentStage = t.activeStage || t.drawStageLabel;
-                if (currentStage) document.getElementById('draw-stage-label-select').value = currentStage;
             }
             renderDrawBoard();
         });
@@ -2135,18 +1954,6 @@
             if (!tid || !tournamentsData[tid]) return;
             update(ref(db, `tournaments/${tid}`), {
                 drawType: document.getElementById('draw-type-select').value
-            });
-        });
-
-        document.getElementById('draw-stage-label-select')?.addEventListener('change', () => {
-            const tid = document.getElementById('draw-tournament-select').value;
-            if (!tid || !tournamentsData[tid]) return;
-            const stageLabel = document.getElementById('draw-stage-label-select').value;
-            set(ref(db, 'activeDrawTournamentId'), tid);
-            update(ref(db, `tournaments/${tid}`), {
-                activeStage: stageLabel,
-                drawStageLabel: stageLabel,
-                lastDrawAt: Date.now()
             });
         });
 
@@ -2163,7 +1970,7 @@
             const current = Boolean(tournamentsData[tid].showOverlay);
             const nextShow = forceShow !== null ? Boolean(forceShow) : !current;
             const drawTypeVal = document.getElementById('draw-type-select')?.value || tournamentsData[tid].drawType || "sistema";
-            const drawStageLabel = document.getElementById('draw-stage-label-select')?.value || tournamentsData[tid].activeStage || tournamentsData[tid].drawStageLabel || "1ª Rodada";
+            const drawStageLabel = document.getElementById('overlay-stage-label-select')?.value || tournamentsData[tid].activeStage || tournamentsData[tid].drawStageLabel || "1ª Rodada";
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 showOverlay: nextShow,
@@ -2197,7 +2004,7 @@
 
             const groupCount = parseInt(document.getElementById('draw-group-count').value, 10) || (t.groupCount || 4);
             const groups = assignTeamToGroup(t.groups || {}, { id: teamId, ...tm }, targetGroup, groupCount);
-            const stageLabel = document.getElementById('draw-stage-label-select')?.value || t.activeStage || t.drawStageLabel || "Sorteio Analógico • Bolinhas e Grupos";
+            const stageLabel = document.getElementById('overlay-stage-label-select')?.value || t.activeStage || t.drawStageLabel || "Sorteio Analógico • Bolinhas e Grupos";
 
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
@@ -2280,7 +2087,7 @@
 
             const groupCount = parseInt(document.getElementById('draw-group-count').value, 10) || 4;
             const groups = buildGroups(teams, groupCount, true);
-            const stageLabel = document.getElementById('draw-stage-label-select')?.value || "Grupos Definidos";
+            const stageLabel = document.getElementById('overlay-stage-label-select')?.value || "Grupos Definidos";
 
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
@@ -2315,7 +2122,7 @@
                 fixtures = generateKnockoutBracket(teams, mode, doubleLeg);
             }
 
-            const firstStage = document.getElementById('draw-stage-label-select')?.value || fixtures[0]?.round || fixtures[0]?.stage || "1ª Rodada";
+            const firstStage = document.getElementById('overlay-stage-label-select')?.value || fixtures[0]?.round || fixtures[0]?.stage || "1ª Rodada";
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
                 bracketMode: mode,
@@ -2327,14 +2134,7 @@
         });
 
         function getNextKnockoutStageName(currentStage) {
-            const order = [
-                "32avos de Final",
-                "16avos de Final",
-                "Oitavas de Final",
-                "Quartas de Final",
-                "Semifinal",
-                "Final"
-            ];
+            const order = ["32avos de Final", "16avos de Final", "Oitavas de Final", "Quartas de Final", "Semifinal", "Final"];
             const idx = order.findIndex(s => currentStage.toLowerCase().includes(s.toLowerCase().split(" ")[0]));
             if (idx >= 0 && idx + 1 < order.length) return order[idx + 1];
             return "Próxima Fase";
@@ -2422,8 +2222,10 @@
             }
 
             const updatedFixtures = [...fixtures, ...created];
-            const stageSelect = document.getElementById('draw-stage-label-select');
-            if (stageSelect) stageSelect.value = nextStageName;
+            const stageSelect = document.getElementById('overlay-stage-label-select');
+            if (stageSelect && [...stageSelect.options].some(opt => opt.value === nextStageName)) {
+                stageSelect.value = nextStageName;
+            }
 
             set(ref(db, 'activeDrawTournamentId'), tid);
             update(ref(db, `tournaments/${tid}`), {
@@ -2471,9 +2273,7 @@
             if (!tid || !tournamentsData[tid]) {
                 groupsContainer.innerHTML = '<span style="color: var(--texto-mutado);">Selecione um campeonato.</span>';
                 fixturesTbody.innerHTML = "";
-                if (analogContainer) {
-                    analogContainer.innerHTML = '<span style="color: var(--texto-mutado);">Selecione um campeonato.</span>';
-                }
+                if (analogContainer) analogContainer.innerHTML = '<span style="color: var(--texto-mutado);">Selecione um campeonato.</span>';
                 if (statusTextEl) statusTextEl.textContent = "Status: Oculto";
                 if (lastPickEl) lastPickEl.textContent = "";
                 return;
@@ -2589,11 +2389,8 @@
                 color1: document.getElementById('team-color1').value,
                 color2: document.getElementById('team-color2').value
             };
-            if (editId) {
-                update(ref(db, `teams/${editId}`), payload);
-            } else {
-                push(ref(db, 'teams'), payload);
-            }
+            if (editId) update(ref(db, `teams/${editId}`), payload);
+            else push(ref(db, 'teams'), payload);
             clearTeamForm();
         });
 
@@ -2663,11 +2460,8 @@
                 stats: baseMetrics
             };
 
-            if (editId) {
-                update(ref(db, `players/${editId}`), payload);
-            } else {
-                push(ref(db, 'players'), payload);
-            }
+            if (editId) update(ref(db, `players/${editId}`), payload);
+            else push(ref(db, 'players'), payload);
             clearPlayerForm();
         });
 
@@ -3051,6 +2845,3 @@
     </script>
 </body>
 </html>
-```[cite: 23]
-
-Se algum botão ou campo não se comportou como você esperava, me diz qual foi o erro que ajustamos na hora.
