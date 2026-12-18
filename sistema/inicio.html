@@ -44,8 +44,6 @@
             border-radius: 22px;
             padding: 32px 40px;
             box-shadow: 0 30px 70px rgba(0, 0, 0, 0.75);
-            position: relative;
-            overflow: hidden;
         }
 
         .top-bar {
@@ -97,20 +95,25 @@
             padding: 26px 20px;
         }
 
+        .team-crest-lg {
+            width: 112px;
+            height: 112px;
+            object-fit: contain;
+            margin-bottom: 14px;
+            filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+        }
+
         .team-colors {
             display: flex;
             width: 90px;
-            height: 12px;
+            height: 10px;
             border-radius: 6px;
             overflow: hidden;
-            margin-bottom: 16px;
+            margin-bottom: 12px;
             border: 1px solid rgba(255, 255, 255, 0.25);
         }
 
-        .team-color-half {
-            flex: 1;
-            height: 100%;
-        }
+        .team-color-half { flex: 1; height: 100%; }
 
         .team-short {
             font-family: 'Orbitron', sans-serif;
@@ -132,46 +135,14 @@
             text-overflow: ellipsis;
         }
 
-        .team-coach {
-            margin-top: 10px;
-            font-size: 14px;
-            color: rgba(255, 255, 255, 0.68);
-        }
+        .team-coach { margin-top: 10px; font-size: 14px; color: rgba(255, 255, 255, 0.68); }
 
-        .vs-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-        }
+        .vs-box { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .vs-text { font-family: 'Orbitron', sans-serif; font-size: 48px; font-weight: 900; color: var(--theme-accent, #f59e0b); text-shadow: 0 6px 20px rgba(0, 0, 0, 0.6); }
+        .vs-sub { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); margin-top: 4px; }
 
-        .vs-text {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 48px;
-            font-weight: 900;
-            color: var(--theme-accent, #f59e0b);
-            text-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
-        }
-
-        .vs-sub {
-            font-size: 12px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            color: rgba(255, 255, 255, 0.55);
-            margin-top: 4px;
-        }
-
-        .theme-minimal .prematch-card {
-            transform: skewX(-6deg);
-            border-radius: 6px;
-            border-left: 10px solid var(--theme-accent, #f59e0b);
-        }
-
-        .theme-monolith .prematch-card {
-            background: rgba(15, 23, 42, 0.97);
-            border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-        }
+        .theme-minimal .prematch-card { transform: skewX(-6deg); border-radius: 6px; border-left: 10px solid var(--theme-accent, #f59e0b); }
+        .theme-monolith .prematch-card { background: rgba(15, 23, 42, 0.97); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14); }
     </style>
 </head>
 <body>
@@ -184,6 +155,7 @@
 
             <div class="teams-stage">
                 <div class="team-panel">
+                    <img id="home-crest" class="team-crest-lg" alt="" style="display:none;">
                     <div class="team-colors">
                         <div class="team-color-half" id="home-c1"></div>
                         <div class="team-color-half" id="home-c2"></div>
@@ -199,6 +171,7 @@
                 </div>
 
                 <div class="team-panel">
+                    <img id="away-crest" class="team-crest-lg" alt="" style="display:none;">
                     <div class="team-colors">
                         <div class="team-color-half" id="away-c1"></div>
                         <div class="team-color-half" id="away-c2"></div>
@@ -229,51 +202,72 @@
         const db = getDatabase(app);
 
         let tournamentsCache = {};
+        let teamsCache = {};
+        let lastMatchData = null;
+        let unsubscribeMatch = null;
+
+        function resolveLogoUrl(teamCfg = {}) {
+            if (teamCfg.logoUrl) return teamCfg.logoUrl;
+            const targetName = (teamCfg.name || "").trim().toLowerCase();
+            const targetShort = (teamCfg.shortName || "").trim().toLowerCase();
+            const found = Object.values(teamsCache || {}).find(tm => {
+                if (!tm) return false;
+                const n = (tm.name || "").trim().toLowerCase();
+                const s = (tm.shortName || "").trim().toLowerCase();
+                return (targetName && n === targetName) || (targetShort && s === targetShort);
+            });
+            return found?.logoUrl || "";
+        }
+
+        function setCrest(imgEl, url) {
+            if (url) {
+                imgEl.onerror = () => { imgEl.style.display = "none"; };
+                if (imgEl.src !== url) imgEl.src = url;
+                imgEl.style.display = "block";
+            } else {
+                imgEl.removeAttribute("src");
+                imgEl.style.display = "none";
+            }
+        }
+
         onValue(ref(db, 'tournaments'), (snap) => {
             tournamentsCache = snap.val() || {};
+            if (lastMatchData) renderPrematch(lastMatchData);
+        });
+
+        onValue(ref(db, 'teams'), (snap) => {
+            teamsCache = snap.val() || {};
+            if (lastMatchData) renderPrematch(lastMatchData);
         });
 
         onValue(ref(db, 'activeMatchId'), (snapshot) => {
-            let unsubscribeMatch = null;
-
-            onValue(ref(db, 'activeMatchId'), (snapshot) => {
-                const activeId = snapshot.val() || "jogo_padrao";
-
-                if (typeof unsubscribeMatch === 'function') {
-                    unsubscribeMatch();
-                    unsubscribeMatch = null;
-                }
-
-                unsubscribeMatch = onValue(ref(db, 'matches/' + activeId), (matchSnapshot) => {
-                    const data = matchSnapshot.val();
-                    if (!data) return;
-                    renderPrematch(data);
-                });
+            const activeId = snapshot.val() || "jogo_padrao";
+            if (typeof unsubscribeMatch === 'function') unsubscribeMatch();
+            unsubscribeMatch = onValue(ref(db, 'matches/' + activeId), (matchSnapshot) => {
+                const data = matchSnapshot.val();
+                if (!data) return;
+                lastMatchData = data;
+                renderPrematch(data);
             });
         });
 
         function renderPrematch(data) {
             const wrapper = document.getElementById('prematch-wrapper');
             const isVisible = Boolean(data.overlays && data.overlays.inicio);
-
-            const design = data.config?.design || {
-                style: "cyber",
-                primary: "#1e1b4b",
-                secondary: "#0f172a",
-                accent: "#f59e0b"
-            };
+            const design = data.config?.design || { style: "cyber", primary: "#1e1b4b", secondary: "#0f172a", accent: "#f59e0b" };
 
             document.documentElement.style.setProperty('--theme-primary', design.primary);
             document.documentElement.style.setProperty('--theme-secondary', design.secondary);
             document.documentElement.style.setProperty('--theme-accent', design.accent);
 
             wrapper.className = `theme-${design.style || 'cyber'}`;
-            if (isVisible) {
-                wrapper.classList.add('visible');
-            }
+            if (isVisible) wrapper.classList.add('visible');
 
             const home = data.config?.home || {};
             const away = data.config?.away || {};
+
+            setCrest(document.getElementById('home-crest'), resolveLogoUrl(home));
+            setCrest(document.getElementById('away-crest'), resolveLogoUrl(away));
 
             document.getElementById('home-name').textContent = home.name || "CASA";
             document.getElementById('home-short').textContent = home.shortName || "CAS";
@@ -289,7 +283,6 @@
 
             const resolvedTournamentId = data.tournamentId || data.meta?.tournamentId || "";
             const resolvedRoundLabel = data.roundLabel || data.meta?.round || "";
-
             const compName = (resolvedTournamentId && tournamentsCache[resolvedTournamentId]?.name)
                 ? tournamentsCache[resolvedTournamentId].name
                 : (data.meta?.tournamentName || "ALLFUTEBOL");

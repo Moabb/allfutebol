@@ -35,14 +35,25 @@
             transform: translateY(0);
         }
 
+        .team-crest {
+            width: 38px;
+            height: 38px;
+            object-fit: contain;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 2px;
+            flex-shrink: 0;
+        }
+
         .color-badge-container {
             display: flex;
             flex-direction: row;
             gap: 2px;
-            width: 18px;
-            height: 40px;
+            width: 12px;
+            height: 38px;
             border-radius: 3px;
             overflow: hidden;
+            flex-shrink: 0;
         }
         .color-stripe {
             flex: 1;
@@ -57,12 +68,8 @@
             align-items: center;
             z-index: 10;
         }
-        #red-cards-home {
-            left: 20px;
-        }
-        #red-cards-away {
-            right: 140px;
-        }
+        #red-cards-home { left: 20px; }
+        #red-cards-away { right: 140px; }
 
         .red-card-icon {
             width: 9px;
@@ -89,10 +96,7 @@
             line-height: 1 !important;
         }
 
-        /* ESTILO 1: CYBER NEO */
-        .theme-cyber {
-            gap: 6px;
-        }
+        .theme-cyber { gap: 6px; }
         .theme-cyber .main-bar {
             background: var(--theme-primary, #1e1b4b);
             border: 2px solid var(--theme-accent, #f59e0b);
@@ -121,10 +125,7 @@
             margin: 0 15px;
             text-align: center;
         }
-        .theme-cyber .divider {
-            color: rgba(255,255,255,0.3);
-            font-weight: 300;
-        }
+        .theme-cyber .divider { color: rgba(255,255,255,0.3); font-weight: 300; }
         .theme-cyber .time-bar {
             background: var(--theme-secondary, #0f172a);
             border: 2px solid rgba(255,255,255,0.1);
@@ -136,9 +137,7 @@
             justify-content: center;
             min-width: 85px;
         }
-        #timer {
-            width: 100px;
-        }
+        #timer { width: 100px; }
         .theme-cyber #timer {
             font-family: 'Orbitron', sans-serif;
             font-size: 28px;
@@ -146,25 +145,11 @@
             font-weight: 700;
             text-align: left;
         }
-        .theme-cyber #extra-time {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 26px !important;
-            margin-top: 4px;
-        }
-        .theme-cyber #period {
-            font-size: 15px;
-            letter-spacing: 1px;
-            color: var(--theme-accent, #f59e0b);
-            font-weight: 700;
-        }
+        .theme-cyber #extra-time { font-family: 'Orbitron', sans-serif; font-size: 26px !important; margin-top: 4px; }
+        .theme-cyber #period { font-size: 15px; letter-spacing: 1px; color: var(--theme-accent, #f59e0b); font-weight: 700; }
 
-        /* ESTILO 2: ASYMMETRIC EDGE */
-        .theme-minimal {
-            transform: skewX(-12px) translateY(-20px);
-        }
-        .theme-minimal.visible {
-            transform: skewX(-12px) translateY(0);
-        }
+        .theme-minimal { transform: skewX(-12px) translateY(-20px); }
+        .theme-minimal.visible { transform: skewX(-12px) translateY(0); }
         .theme-minimal .main-bar {
             background: var(--theme-primary, #1e1b4b);
             display: flex;
@@ -173,15 +158,7 @@
             box-shadow: 5px 5px 0px rgba(0,0,0,0.3);
             position: relative;
         }
-        .theme-minimal .team-block {
-            padding: 10px 20px;
-            font-weight: 700;
-            font-size: 22px;
-            color: #ffffff;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+        .theme-minimal .team-block { padding: 10px 16px; font-weight: 700; font-size: 22px; color: #ffffff; display: flex; align-items: center; gap: 8px; }
         .theme-minimal .score {
             background: var(--theme-secondary, #0f172a);
             padding: 10px 18px;
@@ -191,37 +168,13 @@
             border-bottom: 3px solid var(--theme-accent, #f59e0b);
         }
         .theme-minimal .divider { display: none; }
-        .theme-minimal .time-bar {
-            background: #ffffff;
-            padding: 10px 15px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            box-shadow: 5px 5px 0px rgba(0,0,0,0.2);
-        }
-        .theme-minimal #timer {
-            font-size: 22px;
-            color: var(--theme-secondary, #0f172a);
-            font-weight: 700;
-        }
-        .theme-minimal #extra-time {
-            font-size: 14px !important;
-        }
-        .theme-minimal #period {
-            background: var(--theme-accent, #f59e0b);
-            color: #000;
-            font-size: 10px;
-            padding: 2px 5px;
-            font-weight: 700;
-        }
-        .theme-minimal .red-card-icon {
-            transform: skewX(12px);
-        }
-        .theme-minimal span, .theme-minimal div:not(.color-badge-container):not(.red-cards-container):not(.red-card-icon) {
-            transform: skewX(12px);
-        }
+        .theme-minimal .time-bar { background: #ffffff; padding: 10px 15px; display: flex; align-items: center; gap: 8px; box-shadow: 5px 5px 0px rgba(0,0,0,0.2); }
+        .theme-minimal #timer { font-size: 22px; color: var(--theme-secondary, #0f172a); font-weight: 700; }
+        .theme-minimal #extra-time { font-size: 14px !important; }
+        .theme-minimal #period { background: var(--theme-accent, #f59e0b); color: #000; font-size: 10px; padding: 2px 5px; font-weight: 700; }
+        .theme-minimal .red-card-icon { transform: skewX(12px); }
+        .theme-minimal span, .theme-minimal img, .theme-minimal div:not(.color-badge-container):not(.red-cards-container):not(.red-card-icon) { transform: skewX(12px); }
 
-        /* ESTILO 3: SOLID MONOLITH */
         .theme-monolith {
             background: rgba(15, 23, 42, 0.85);
             border-radius: 6px;
@@ -233,70 +186,15 @@
             font-family: 'Kanit', sans-serif;
             position: relative;
         }
-        .theme-monolith .main-bar {
-            display: flex;
-            align-items: center;
-            position: relative;
-        }
-        .theme-monolith .team-block {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px;
-            color: #ffffff;
-            font-size: 30px;
-            font-weight: 600;
-            letter-spacing: 0.5px;
-        }
-        .theme-monolith .color-badge-container {
-            width: 18px;
-            height: 40px;
-            border-radius: 2px;
-        }
-        .theme-monolith .score {
-            width: 30px;
-            font-size: 40px;
-            font-weight: 800;
-            color: #ffffff;
-            padding: 0 5px 3px 0;
-            min-width: 35px;
-            text-align: center;
-        }
-        .theme-monolith .divider {
-            color: var(--theme-accent, #f59e0b);
-            font-size: 16px;
-            font-weight: 800;
-            opacity: 0.8;
-            padding: 0 5px;
-        }
-        .theme-monolith .time-bar {
-            background: var(--theme-accent, #f59e0b);
-            align-self: stretch;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 0 18px;
-            min-height: 55px;
-        }
-        .theme-monolith #timer {
-            color: #0f172a;
-            font-size: 35px;
-            font-weight: 800;
-            line-height: 1;
-        }
-        .theme-monolith #extra-time {
-            margin-top: 5px;
-            font-size: 25px !important;
-            color: #b91c1c !important;
-        }
-        .theme-monolith #period {
-            color: rgba(15, 23, 42, 0.75);
-            font-size: 20px;
-            font-weight: 800;
-            margin-top: 2px;
-            letter-spacing: 0.5px;
-        }
+        .theme-monolith .main-bar { display: flex; align-items: center; position: relative; }
+        .theme-monolith .team-block { display: flex; align-items: center; gap: 10px; padding: 10px; color: #ffffff; font-size: 30px; font-weight: 600; letter-spacing: 0.5px; }
+        .theme-monolith .color-badge-container { width: 12px; height: 38px; border-radius: 2px; }
+        .theme-monolith .score { width: 30px; font-size: 40px; font-weight: 800; color: #ffffff; padding: 0 5px 3px 0; min-width: 35px; text-align: center; }
+        .theme-monolith .divider { color: var(--theme-accent, #f59e0b); font-size: 16px; font-weight: 800; opacity: 0.8; padding: 0 5px; }
+        .theme-monolith .time-bar { background: var(--theme-accent, #f59e0b); align-self: stretch; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 18px; min-height: 55px; }
+        .theme-monolith #timer { color: #0f172a; font-size: 35px; font-weight: 800; line-height: 1; }
+        .theme-monolith #extra-time { margin-top: 5px; font-size: 25px !important; color: #b91c1c !important; }
+        .theme-monolith #period { color: rgba(15, 23, 42, 0.75); font-size: 20px; font-weight: 800; margin-top: 2px; letter-spacing: 0.5px; }
     </style>
 </head>
 <body>
@@ -311,6 +209,7 @@
                     <div class="color-stripe" id="badge-home-c1"></div>
                     <div class="color-stripe" id="badge-home-c2"></div>
                 </div>
+                <img id="crest-home" class="team-crest" alt="" style="display:none;">
                 <span id="name-home">CASA</span>
             </div>
             <div class="score" id="score-home">0</div>
@@ -320,6 +219,7 @@
             <div class="score" id="score-away">0</div>
             <div class="team-block away-team">
                 <span id="name-away">VISITANTE</span>
+                <img id="crest-away" class="team-crest" alt="" style="display:none;">
                 <div class="color-badge-container">
                     <div class="color-stripe" id="badge-away-c1"></div>
                     <div class="color-stripe" id="badge-away-c2"></div>
@@ -357,15 +257,45 @@
         let isTimerRunning = false;
         let clockInterval = null;
         let unsubscribeMatch = null;
+        let teamsCache = {};
+        let lastMatchData = null;
+
+        function resolveLogoUrl(teamCfg = {}) {
+            if (teamCfg.logoUrl) return teamCfg.logoUrl;
+            const targetName = (teamCfg.name || "").trim().toLowerCase();
+            const targetShort = (teamCfg.shortName || "").trim().toLowerCase();
+            const found = Object.values(teamsCache || {}).find(tm => {
+                if (!tm) return false;
+                const n = (tm.name || "").trim().toLowerCase();
+                const s = (tm.shortName || "").trim().toLowerCase();
+                return (targetName && n === targetName) || (targetShort && s === targetShort);
+            });
+            return found?.logoUrl || "";
+        }
+
+        function setCrest(imgEl, url) {
+            if (url) {
+                imgEl.onerror = () => { imgEl.style.display = "none"; };
+                if (imgEl.src !== url) imgEl.src = url;
+                imgEl.style.display = "inline-block";
+            } else {
+                imgEl.removeAttribute("src");
+                imgEl.style.display = "none";
+            }
+        }
+
+        onValue(ref(db, 'teams'), (snap) => {
+            teamsCache = snap.val() || {};
+            if (lastMatchData) renderScoreboard(lastMatchData);
+        });
 
         onValue(ref(db, 'activeMatchId'), (snapshot) => {
             const activeId = snapshot.val() || "jogo_padrao";
-            if (typeof unsubscribeMatch === 'function') {
-                unsubscribeMatch();
-            }
+            if (typeof unsubscribeMatch === 'function') unsubscribeMatch();
             unsubscribeMatch = onValue(ref(db, 'matches/' + activeId), (matchSnapshot) => {
                 const data = matchSnapshot.val();
                 if (!data) return;
+                lastMatchData = data;
                 renderScoreboard(data);
             });
         });
@@ -398,16 +328,9 @@
         function renderScoreboard(data) {
             const wrapper = document.getElementById('scoreboard-wrapper');
             const isVisible = Boolean(data.overlays && data.overlays.placar);
+            const design = (data.config && data.config.design) || { style: "cyber", primary: "#1e1b4b", secondary: "#0f172a", accent: "#f59e0b" };
 
-            const design = (data.config && data.config.design) || {
-                style: "cyber",
-                primary: "#1e1b4b",
-                secondary: "#0f172a",
-                accent: "#f59e0b"
-            };
-
-            const styleClass = `theme-${design.style || 'cyber'}`;
-            wrapper.className = styleClass;
+            wrapper.className = `theme-${design.style || 'cyber'}`;
             if (isVisible) wrapper.classList.add('visible');
 
             const homeCfg = (data.config && data.config.home) || {};
@@ -415,6 +338,9 @@
             const homeStats = (data.stats && data.stats.home) || {};
             const awayStats = (data.stats && data.stats.away) || {};
             const timerCfg = data.timer || {};
+
+            setCrest(document.getElementById('crest-home'), resolveLogoUrl(homeCfg));
+            setCrest(document.getElementById('crest-away'), resolveLogoUrl(awayCfg));
 
             document.getElementById('name-home').textContent = homeCfg.shortName || "CAS";
             document.getElementById('name-away').textContent = awayCfg.shortName || "VIS";
@@ -429,12 +355,8 @@
             let extraTimeVal = 0;
             const hasInjuryTime = timerCfg.injuryTime !== undefined;
             const showInjury = timerCfg.showInjury !== false;
-
-            if (hasInjuryTime && showInjury) {
-                extraTimeVal = parseInt(timerCfg.injuryTime) || 0;
-            } else if (timerCfg.acrescimo !== undefined) {
-                extraTimeVal = parseInt(timerCfg.acrescimo) || 0;
-            }
+            if (hasInjuryTime && showInjury) extraTimeVal = parseInt(timerCfg.injuryTime) || 0;
+            else if (timerCfg.acrescimo !== undefined) extraTimeVal = parseInt(timerCfg.acrescimo) || 0;
 
             const extraTimeEl = document.getElementById('extra-time');
             if (extraTimeVal > 0) {

@@ -7,21 +7,11 @@
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
 
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: transparent;
-            overflow: hidden;
-            font-family: 'Inter', sans-serif;
-            width: 1920px;
-            height: 1080px;
-            position: relative;
-        }
+        body { margin: 0; padding: 0; background-color: transparent; overflow: hidden; font-family: 'Inter', sans-serif; width: 1920px; height: 1080px; position: relative; }
 
-        /* Container da Substituição (Fica na parte inferior centralizada) */
         .sub-overlay-container {
             position: absolute;
-            bottom: -200px; /* Escondido inicialmente */
+            bottom: -220px;
             left: 50%;
             transform: translateX(-50%);
             width: 750px;
@@ -35,116 +25,37 @@
             border: 2px solid #475569;
         }
 
-        /* Estado Ativo (Entrada da animação) */
-        .sub-overlay-container.active {
-            bottom: 80px;
-        }
+        .sub-overlay-container.active { bottom: 80px; }
 
-        /* Barra de Topo com a Cor do Time / Identificação */
-        .sub-header {
-            padding: 10px 20px;
-            text-transform: uppercase;
-            font-weight: 900;
-            font-size: 14px;
-            letter-spacing: 2px;
-            color: #ffffff;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #1e1b4b; /* Valor padrão substituído dinamicamente */
-        }
+        .sub-header { padding: 10px 20px; text-transform: uppercase; font-weight: 900; font-size: 14px; letter-spacing: 2px; color: #ffffff; display: flex; justify-content: space-between; align-items: center; background: #1e1b4b; }
+        .sub-header-left { display: flex; align-items: center; gap: 12px; }
+        .sub-crest { width: 34px; height: 34px; object-fit: contain; border-radius: 5px; background: rgba(255,255,255,0.12); padding: 2px; }
+        .sub-header .team-name { font-size: 18px; }
+        .sub-header .badge-sub { background: #f59e0b; color: #0f172a; padding: 3px 10px; border-radius: 4px; font-size: 12px; }
 
-        .sub-header .team-name {
-            font-size: 18px;
-        }
-
-        .sub-header .badge-sub {
-            background: #f59e0b;
-            color: #0f172a;
-            padding: 3px 10px;
-            border-radius: 4px;
-            font-size: 12px;
-        }
-
-        /* Corpo da substituição (Painel interno) */
-        .sub-body {
-            display: flex;
-            flex-direction: column;
-            padding: 20px;
-            gap: 15px;
-        }
-
-        /* Linhas do jogador */
-        .player-row {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            padding: 12px 15px;
-            border-radius: 8px;
-            background: rgba(255, 255, 255, 0.03);
-        }
-
-        .icon-indicator {
-            font-size: 24px;
-            font-weight: 900;
-            width: 40px;
-            height: 40px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 6px;
-        }
-
-        /* Estilo Quem Sai */
-        .row-out {
-            border-left: 6px solid #ef4444;
-        }
-        .row-out .icon-indicator {
-            background: rgba(239, 68, 68, 0.2);
-            color: #ef4444;
-        }
-
-        /* Estilo Quem Entra */
-        .row-in {
-            border-left: 6px solid #10b981;
-        }
-        .row-in .icon-indicator {
-            background: rgba(16, 185, 129, 0.2);
-            color: #10b981;
-        }
-
-        .player-name {
-            font-size: 26px;
-            font-weight: 700;
-            color: #f8fafc;
-            text-transform: uppercase;
-        }
-
-        .label-action {
-            font-size: 11px;
-            color: #94a3b8;
-            font-weight: 400;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: -3px;
-        }
-
-        .player-info-block {
-            display: flex;
-            flex-direction: column;
-        }
+        .sub-body { display: flex; flex-direction: column; padding: 20px; gap: 15px; }
+        .player-row { display: flex; align-items: center; gap: 20px; padding: 12px 15px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); }
+        .icon-indicator { font-size: 24px; font-weight: 900; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
+        .row-out { border-left: 6px solid #ef4444; }
+        .row-out .icon-indicator { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+        .row-in { border-left: 6px solid #10b981; }
+        .row-in .icon-indicator { background: rgba(16, 185, 129, 0.2); color: #10b981; }
+        .player-name { font-size: 26px; font-weight: 700; color: #f8fafc; text-transform: uppercase; }
+        .label-action { font-size: 11px; color: #94a3b8; font-weight: 400; text-transform: uppercase; letter-spacing: 1px; margin-bottom: -3px; }
+        .player-info-block { display: flex; flex-direction: column; }
     </style>
 </head>
 <body>
 
-    <!-- Container do Gráfico da Substituição -->
     <div class="sub-overlay-container" id="sub-container">
         <div class="sub-header" id="sub-header-bg">
-            <span class="team-name" id="lbl-sub-team">NOME DO TIME</span>
+            <div class="sub-header-left">
+                <img id="crest-sub-team" class="sub-crest" alt="" style="display:none;">
+                <span class="team-name" id="lbl-sub-team">NOME DO TIME</span>
+            </div>
             <span class="badge-sub">SUBSTITUIÇÃO</span>
         </div>
         <div class="sub-body">
-            <!-- QUEM SAI -->
             <div class="player-row row-out">
                 <div class="icon-indicator">▼</div>
                 <div class="player-info-block">
@@ -152,7 +63,6 @@
                     <span class="player-name" id="lbl-player-out">-</span>
                 </div>
             </div>
-            <!-- QUEM ENTRA -->
             <div class="player-row row-in">
                 <div class="icon-indicator">▲</div>
                 <div class="player-info-block">
@@ -167,7 +77,6 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 
-        // Configuração do seu Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyCTdtN8si_PiDnUtM2kDPuVaBkSF4iZa9Y",
             authDomain: "allfutebol-2b569.firebaseapp.com",
@@ -183,20 +92,41 @@
 
         let timeoutEsconder = null;
         let ultimoTimestamp = 0;
+        let teamsCache = {};
+        let unsubscribeMatch = null;
 
-        // ========================================================
-        // ESCUTA DA PARTIDA ATIVA EM TEMPO REAL
-        // ========================================================
-        const activeMatchRef = ref(db, 'activeMatchId');
+        function resolveLogoUrl(teamCfg = {}) {
+            if (teamCfg.logoUrl) return teamCfg.logoUrl;
+            const targetName = (teamCfg.name || "").trim().toLowerCase();
+            const targetShort = (teamCfg.shortName || "").trim().toLowerCase();
+            const found = Object.values(teamsCache || {}).find(tm => {
+                if (!tm) return false;
+                const n = (tm.name || "").trim().toLowerCase();
+                const s = (tm.shortName || "").trim().toLowerCase();
+                return (targetName && n === targetName) || (targetShort && s === targetShort);
+            });
+            return found?.logoUrl || "";
+        }
 
-        onValue(activeMatchRef, (snapshot) => {
+        function setCrest(imgEl, url) {
+            if (url) {
+                imgEl.onerror = () => { imgEl.style.display = "none"; };
+                if (imgEl.src !== url) imgEl.src = url;
+                imgEl.style.display = "inline-block";
+            } else {
+                imgEl.removeAttribute("src");
+                imgEl.style.display = "none";
+            }
+        }
+
+        onValue(ref(db, 'teams'), (snap) => {
+            teamsCache = snap.val() || {};
+        });
+
+        onValue(ref(db, 'activeMatchId'), (snapshot) => {
             const activeId = snapshot.val() || "jogo_padrao";
-            console.log("Substituição sincronizada na partida ativa:", activeId);
-
-            const matchRef = ref(db, 'matches/' + activeId);
-
-            // Cancela escutas anteriores se o ID mudar para não duplicar eventos
-            onValue(matchRef, (matchSnapshot) => {
+            if (typeof unsubscribeMatch === 'function') unsubscribeMatch();
+            unsubscribeMatch = onValue(ref(db, 'matches/' + activeId), (matchSnapshot) => {
                 const data = matchSnapshot.val();
                 if (!data) return;
 
@@ -205,38 +135,27 @@
                 const subDados = data.substitution;
 
                 if (subDados && subDados.playerOut && subDados.playerIn) {
-                    // Preenche os dados textuais da substituição
-                    const side = subDados.team; // 'home' ou 'away'
-                    const timeConfig = data.config[side];
-                    
-                    document.getElementById('lbl-sub-team').textContent = timeConfig.name;
+                    const side = subDados.team || 'home';
+                    const timeConfig = (data.config && data.config[side]) || {};
+
+                    document.getElementById('lbl-sub-team').textContent = timeConfig.name || "TIME";
                     document.getElementById('lbl-player-out').textContent = subDados.playerOut;
                     document.getElementById('lbl-player-in').textContent = subDados.playerIn;
-
-                    // Aplica a cor principal do time no cabeçalho da overlay
                     document.getElementById('sub-header-bg').style.backgroundColor = timeConfig.color1 || '#1e1b4b';
+                    setCrest(document.getElementById('crest-sub-team'), resolveLogoUrl(timeConfig));
 
-                    // Verifica se é um NOVO comando de clique de substituição pelo carimbo de data/hora (timestamp)
                     if (subDados.timestamp && subDados.timestamp > ultimoTimestamp) {
                         ultimoTimestamp = subDados.timestamp;
-                        
-                        // Dispara a animação na tela forçadamente ao clicar no painel
                         container.classList.add('active');
-
-                        // Mantém na tela por 8 segundos e depois recolhe de forma autônoma
                         clearTimeout(timeoutEsconder);
-                        timeoutEsconder = setTimeout(() => {
-                            container.classList.remove('active');
-                        }, 8000);
+                        timeoutEsconder = setTimeout(() => container.classList.remove('active'), 8000);
                     }
                 }
 
-                // Fallback manual: Se o operador ligar/desligar a chaveta direto no controle de telas do painel
                 if (overlayAtiva) {
                     container.classList.add('active');
-                    clearTimeout(timeoutEsconder); // Cancela o timer automático para respeitar o botão físico do painel
+                    clearTimeout(timeoutEsconder);
                 } else if (!overlayAtiva && (!subDados || subDados.timestamp === ultimoTimestamp)) {
-                    // Só remove se a chaveta geral estiver desligada e não estiver no meio da animação de trigger
                     container.classList.remove('active');
                 }
             });
