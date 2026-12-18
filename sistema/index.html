@@ -755,9 +755,19 @@
                         <label>Sorteio de Grupos (sorteio.html)</label>
                         <button id="btn-toggle-draw-overlay" class="btn-muted" style="width: 100%;">🎲 Alternar Overlay Sorteio</button>
                     </div>
-                    <div class="form-group" style="margin: 0;">
-                        <label>Artilharia / Mata-Mata</label>
-                        <button id="btn-toggle-tourn-overlay-hub" class="btn-warning" style="width: 100%;">⚽ Overlay: Artilharia (Alternar)</button>
+                    <div class="form-group" style="margin: 0; grid-column: span 2;">
+                        <label>Artilharia / Mata-Mata (Controles Independentes)</label>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button type="button" id="btn-toggle-scorers-overlay" class="btn-muted" style="flex: 1;">
+                                ⚽ Artilharia (OFF)
+                            </button>
+                            <button type="button" id="btn-toggle-bracket-overlay" class="btn-muted" style="flex: 1;">
+                                🏆 Mata-Mata (OFF)
+                            </button>
+                            <button type="button" id="btn-hide-tournament-overlay" class="btn-sm btn-danger">
+                                🙈 Ocultar
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1479,32 +1489,44 @@
             ).join("");
         }
 
-        function updateTournamentOverlayButtonLabels() {
-            const labelText = currentTournamentOverlayView === "bracket"
-                ? "🏆 Overlay: Mata-Mata (Alternar)"
-                : "⚽ Overlay: Artilharia (Alternar)";
-            const el = document.getElementById('btn-toggle-tourn-overlay-hub');
-            if (el) el.textContent = labelText;
+        function getSelectedTournamentOverlayState() {
+            const tid = document.getElementById('overlay-tournament-select')?.value;
+            if (!tid || !tournamentsData[tid]) return { tid: "", active: false, view: "scorers" };
+            const t = tournamentsData[tid];
+            const active = typeof t.showTournamentOverlay === "boolean"
+                ? t.showTournamentOverlay
+                : false;
+            const view = t.tournamentOverlayView || currentTournamentOverlayView || "scorers";
+            return { tid, active, view };
         }
 
-        function toggleTournamentOverlayFromHub() {
-            const tid = document.getElementById('overlay-tournament-select')?.value;
-            if (!tid || !tournamentsData[tid]) return alert("Selecione um campeonato.");
+        function updateTournamentOverlayButtonLabels() {
+            const { active, view } = getSelectedTournamentOverlayState();
+            const btnScorers = document.getElementById('btn-toggle-scorers-overlay');
+            const btnBracket = document.getElementById('btn-toggle-bracket-overlay');
 
-            const currentActive = Boolean(tournamentsData[tid].showTournamentOverlay);
-            let nextActive = currentActive;
-            let nextView = currentTournamentOverlayView;
-
-            if (!currentActive) {
-                nextActive = true;
-                nextView = "scorers";
-            } else if (currentTournamentOverlayView === "scorers") {
-                nextActive = true;
-                nextView = "bracket";
-            } else {
-                nextActive = false;
-                nextView = "scorers";
+            if (btnScorers) {
+                const isScorersLive = active && view === "scorers";
+                btnScorers.className = isScorersLive ? "btn-success" : "btn-muted";
+                btnScorers.textContent = isScorersLive ? "⚽ Artilharia (NO AR)" : "⚽ Artilharia (OFF)";
+                btnScorers.style.flex = "1";
             }
+
+            if (btnBracket) {
+                const isBracketLive = active && view === "bracket";
+                btnBracket.className = isBracketLive ? "btn-warning" : "btn-muted";
+                btnBracket.textContent = isBracketLive ? "🏆 Mata-Mata (NO AR)" : "🏆 Mata-Mata (OFF)";
+                btnBracket.style.flex = "1";
+            }
+        }
+
+        function setTournamentOverlayMode(targetView) {
+            const { tid, active, view } = getSelectedTournamentOverlayState();
+            if (!tid) return alert("Selecione um campeonato.");
+
+            // Se já está no ar EXATAMENTE nessa aba, esconde; senão, abre direto nela
+            const nextActive = (active && view === targetView) ? false : true;
+            const nextView = targetView;
 
             currentTournamentOverlayView = nextView;
             updateTournamentOverlayButtonLabels();
@@ -1518,7 +1540,21 @@
             });
         }
 
-        document.getElementById('btn-toggle-tourn-overlay-hub')?.addEventListener('click', toggleTournamentOverlayFromHub);
+        function hideTournamentOverlay() {
+            const { tid } = getSelectedTournamentOverlayState();
+            if (!tid) return;
+
+            updateTournamentOverlayButtonLabels();
+            set(ref(db, 'activeTournamentOverlayId'), tid);
+            set(ref(db, 'showTournamentOverlay'), false);
+            update(ref(db, `tournaments/${tid}`), {
+                showTournamentOverlay: false
+            });
+        }
+
+        document.getElementById('btn-toggle-scorers-overlay')?.addEventListener('click', () => setTournamentOverlayMode('scorers'));
+        document.getElementById('btn-toggle-bracket-overlay')?.addEventListener('click', () => setTournamentOverlayMode('bracket'));
+        document.getElementById('btn-hide-tournament-overlay')?.addEventListener('click', hideTournamentOverlay);
 
         function syncOverlayStageSelectForTournament(tid) {
             const stageSel = document.getElementById('overlay-stage-label-select');
