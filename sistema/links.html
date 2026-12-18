@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AllFutebol • Central de Links OBS</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --accent: #f59e0b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 24px 16px 40px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-left: 6px solid var(--accent);
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand {
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 4px;
+        }
+
+        h1 {
+            font-size: 24px;
+            font-weight: 900;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .tip-box {
+            background: rgba(59, 130, 246, 0.12);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            color: #dbeafe;
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 13px;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .filter-btn {
+            background: var(--card);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .filter-btn.active {
+            background: var(--primary);
+            border-color: #93c5fd;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+            gap: 14px;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 800;
+        }
+
+        .badge {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            background: rgba(245, 158, 11, 0.16);
+            color: #fbbf24;
+            white-space: nowrap;
+        }
+
+        .badge.match {
+            background: rgba(16, 185, 129, 0.16);
+            color: #34d399;
+        }
+
+        .badge.panel {
+            background: rgba(59, 130, 246, 0.18);
+            color: #60a5fa;
+        }
+
+        .card-desc {
+            font-size: 13px;
+            color: var(--muted);
+            line-height: 1.4;
+        }
+
+        .url-box {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 9px 10px;
+            font-family: monospace;
+            font-size: 12px;
+            color: #e2e8f0;
+            word-break: break-all;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            margin-top: auto;
+        }
+
+        button.action-btn, a.action-btn {
+            flex: 1;
+            text-align: center;
+            text-decoration: none;
+            border: none;
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s ease;
+        }
+
+        .btn-copy {
+            background: var(--success);
+            color: #052e16;
+        }
+
+        .btn-open {
+            background: #334155;
+            color: var(--text);
+        }
+
+        button.action-btn:hover, a.action-btn:hover {
+            opacity: 0.9;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--success);
+            color: #052e16;
+            font-weight: 800;
+            font-size: 13px;
+            padding: 12px 18px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+            transition: all 0.25s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <div class="brand">AllFutebol • OBS Studio</div>
+                <h1>Central de Links dos Overlays</h1>
+                <div class="subtitle">Copie a URL com 1 clique e cole em <strong>Fontes → Navegador</strong> no OBS.</div>
+            </div>
+            <button type="button" class="filter-btn active" id="btn-copy-all">📋 Copiar Lista Completa</button>
+        </header>
+
+        <div class="tip-box">
+            <strong>Dica para o OBS:</strong> ao criar cada fonte de <strong>Navegador</strong>, configure a largura para <strong>1920</strong> e a altura para <strong>1080</strong> (com fundo transparente automático).
+        </div>
+
+        <div class="filters">
+            <button type="button" class="filter-btn active" data-filter="all">Todos</button>
+            <button type="button" class="filter-btn" data-filter="match">Overlays de Partida</button>
+            <button type="button" class="filter-btn" data-filter="tournament">Overlays de Campeonato</button>
+            <button type="button" class="filter-btn" data-filter="panel">Painéis</button>
+        </div>
+
+        <div class="grid" id="links-grid"></div>
+    </div>
+
+    <div class="toast" id="toast">URL copiada!</div>
+
+    <script>
+        const BASE_URL = "https://moabb.github.io/allfutebol/sistema/";
+
+        const overlays = [
+            {
+                name: "Placar Dinâmico",
+                file: "placar.html",
+                category: "match",
+                categoryLabel: "Partida",
+                size: "1920 x 1080",
+                desc: "Placar ao vivo, cronômetro, acréscimos, cartões vermelhos e brasões."
+            },
+            {
+                name: "Pré-Jogo",
+                file: "inicio.html",
+                category: "match",
+                categoryLabel: "Partida",
+                size: "1920 x 1080",
+                desc: "Tela de abertura com confronto, brasões, técnicos, campeonato e fase."
+            },
+            {
+                name: "Escalação",
+                file: "escalacao.html",
+                category: "match",
+                categoryLabel: "Partida",
+                size: "1920 x 1080",
+                desc: "Lista de jogadores, técnico e campo tático dinâmico (casa/visitante)."
+            },
+            {
+                name: "Substituição",
+                file: "substituicao.html",
+                category: "match",
+                categoryLabel: "Partida",
+                size: "1920 x 1080",
+                desc: "Gráfico inferior animado exibindo quem sai e quem entra com brasão."
+            },
+            {
+                name: "Estatísticas do Jogo",
+                file: "estatisticas.html",
+                category: "match",
+                categoryLabel: "Partida",
+                size: "1920 x 1080",
+                desc: "Comparativo de gols, chutes, faltas, escanteios e cartões."
+            },
+            {
+                name: "Disputa de Pênaltis",
+                file: "penalidades.html",
+                category: "match",
+                categoryLabel: "Partida",
+                size: "1920 x 1080",
+                desc: "Esteira de cobranças (gols, erros e batedor atual) com brasões."
+            },
+            {
+                name: "Fim de Jogo",
+                file: "fimdejogo.html",
+                category: "match",
+                categoryLabel: "Partida",
+                size: "1920 x 1080",
+                desc: "Placar final, destaque de vencedor e resumo de pênaltis."
+            },
+            {
+                name: "Artilharia & Mata-Mata",
+                file: "artilharia_matamata.html",
+                category: "tournament",
+                categoryLabel: "Campeonato",
+                size: "1920 x 1080",
+                desc: "Ranking de artilharia/cartões e confrontos da fase selecionada."
+            },
+            {
+                name: "Classificação",
+                file: "classificacao.html",
+                category: "tournament",
+                categoryLabel: "Campeonato",
+                size: "1920 x 1080",
+                desc: "Tabela de classificação geral ou dividida por grupos."
+            },
+            {
+                name: "Sorteio de Grupos",
+                file: "sorteio.html",
+                category: "tournament",
+                categoryLabel: "Campeonato",
+                size: "1920 x 1080",
+                desc: "Overlay em tempo real para sorteio automático ou analógico."
+            },
+            {
+                name: "Painel de Controle",
+                file: "index.html",
+                category: "panel",
+                categoryLabel: "Painel",
+                size: "Navegador",
+                desc: "Gerenciador de transmissão ao vivo, overlays, times e sorteios."
+            }
+        ];
+
+        const grid = document.getElementById("links-grid");
+        const toast = document.getElementById("toast");
+        let toastTimer = null;
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove("show"), 1800);
+        }
+
+        async function copyText(text, msg = "URL copiada!") {
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast(msg);
+            } catch {
+                const ta = document.createElement("textarea");
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand("copy");
+                document.body.removeChild(ta);
+                showToast(msg);
+            }
+        }
+
+        function render(filter = "all") {
+            const list = filter === "all"
+                ? overlays
+                : overlays.filter(item => item.category === filter);
+
+            grid.innerHTML = "";
+
+            list.forEach(item => {
+                const fullUrl = BASE_URL + item.file;
+                const badgeClass = item.category === "match"
+                    ? "match"
+                    : (item.category === "panel" ? "panel" : "");
+
+                const card = document.createElement("div");
+                card.className = "card";
+                card.innerHTML = `
+                    <div class="card-top">
+                        <div class="card-title">${item.name}</div>
+                        <span class="badge ${badgeClass}">${item.categoryLabel}</span>
+                    </div>
+                    <div class="card-desc">${item.desc}</div>
+                    <div class="url-box">${fullUrl}</div>
+                    <div class="meta-row">
+                        <span>Arquivo: <strong>${item.file}</strong></span>
+                        <span>Resolução: <strong>${item.size}</strong></span>
+                    </div>
+                    <div class="actions">
+                        <button type="button" class="action-btn btn-copy">📋 Copiar URL</button>
+                        <a class="action-btn btn-open" href="${fullUrl}" target="_blank" rel="noopener">↗ Abrir</a>
+                    </div>
+                `;
+
+                card.querySelector(".btn-copy").addEventListener("click", () => {
+                    copyText(fullUrl, `Copiado: ${item.file}`);
+                });
+
+                grid.appendChild(card);
+            });
+        }
+
+        document.querySelectorAll(".filter-btn[data-filter]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".filter-btn[data-filter]").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                render(btn.dataset.filter);
+            });
+        });
+
+        document.getElementById("btn-copy-all").addEventListener("click", () => {
+            const text = overlays
+                .filter(o => o.category !== "panel")
+                .map(o => `${o.name} (${o.size}): ${BASE_URL + o.file}`)
+                .join("\n");
+            copyText(text, "Lista de overlays copiada!");
+        });
+
+        render("all");
+    </script>
+</body>
+</html>
